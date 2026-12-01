@@ -89,7 +89,8 @@ export default function ConfidentialitePage() {
           Aucun cookie de suivi ni de publicité n&apos;est utilisé.
         </p>
         <p>
-          Ton navigateur garde aussi en local ton choix sur le bandeau cookies, ainsi que des marques
+          Ton navigateur garde aussi en local ton choix sur le bandeau cookies, les cases que tu as
+          ouvertes dans un calendrier de l&apos;avent (et le jour où sa fenêtre t&apos;a été montrée), ainsi que des marques
           temporaires effacées à la fermeture de l&apos;onglet (par exemple pour rafraîchir la section
           « Reprendre » quand tu quittes le lecteur). Elles restent sur ton appareil.
         </p>

@@ -4,6 +4,7 @@ import Row from "@/components/Row/Row";
 import Shelf from "@/components/Row/Shelf";
 import { ContinueCard, CreatorChip } from "@/components/Card/ExtraCards";
 import Landing from "@/components/Landing/Landing";
+import AdventBanner from "@/components/Advent/AdventBanner";
 import PatchNoteBubble from "@/components/PatchNoteBubble/PatchNoteBubble";
 import PremiereBanner from "@/components/PremiereBanner/PremiereBanner";
 import {
@@ -137,6 +138,7 @@ export default async function Home() {
       {premiereAsHero ? <PremiereBanner films={allFilms} hero /> : <Hero slides={slides} />}
       <div className={`${styles.shelves} ${premiereAsHero ? styles.shelvesAfterBanner : ""}`}>
         {!premiereAsHero && <PremiereBanner films={allFilms} />}
+        <AdventBanner />
         {showPatchNote && <PatchNoteBubble title={settings.patchNoteTitle} message={settings.patchNoteMessage!} />}
 
         {continueItems.length > 0 && (

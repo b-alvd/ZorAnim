@@ -4,6 +4,7 @@ import Row from "@/components/Row/Row";
 import Shelf from "@/components/Row/Shelf";
 import { CreatorChip } from "@/components/Card/ExtraCards";
 import FounderNote from "./FounderNote";
+import AdventBanner from "@/components/Advent/AdventBanner";
 import PatchNoteBubble from "@/components/PatchNoteBubble/PatchNoteBubble";
 import PremiereBanner from "@/components/PremiereBanner/PremiereBanner";
 import type { Artist, Film } from "@/data/types";
@@ -124,6 +125,7 @@ export default function Landing({
 
       <div className={styles.shelves}>
         {!premiereAsHero && <PremiereBanner films={allFilms} />}
+        <AdventBanner />
         {patchNote?.patchNoteEnabled && patchNote.patchNoteMessage?.trim() && (
           <PatchNoteBubble title={patchNote.patchNoteTitle} message={patchNote.patchNoteMessage} />
         )}
