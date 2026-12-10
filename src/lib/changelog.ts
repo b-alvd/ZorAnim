@@ -7,6 +7,29 @@ export type ChangelogEntry = {
 // Newest first. Keep entries short and user-facing, not commit-by-commit.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.0.0",
+    date: "10 décembre 2026",
+    changes: [
+      "Suis tes artistes et studios préférés : un bouton « Suivre » sur leur page, et une notification dès qu'ils publient, programment ou annoncent un nouveau contenu.",
+      "Espace créateur : de vraies statistiques, avec les vues par jour sur 7, 30 ou 90 jours, la part de la vidéo regardée en moyenne et la part des spectateurs qui vont jusqu'au bout.",
+      "Les vues ne sont plus comptées à l'ouverture de la page, mais après quelques secondes de lecture réelle, une fois par spectateur. Les notes indiquent aussi le nombre d'avis.",
+      "Les fiches des films et séries s'ouvrent beaucoup plus vite, épisodes compris.",
+      "Ma liste : ajouter un épisode ajoute toute la série. Les épisodes pas encore sortis sont masqués, et le prochain épisode à venir est annoncé.",
+      "Studios : le chef de studio choisit qui a travaillé sur chaque projet, pour que chacun n'affiche que ses propres projets sur sa page. Studio ZorAnim est épinglé en tant que studio fondateur.",
+      "Les artistes et studios peuvent afficher un lien vers leur portfolio.",
+      "Le « Message pour l'équipe » d'une proposition est limité à 1 000 caractères, avec un compteur.",
+      "Retouches visuelles : un rouge plus vif partout, et des badges de même taille sur les affiches.",
+      "ZorAnim s'affiche mieux dans les résultats de recherche Google.",
+    ],
+  },
+  {
+    version: "0.9.1",
+    date: "1er décembre 2026",
+    changes: [
+      "Le calendrier de l'Avent ZorAnim : une case à ouvrir chaque jour jusqu'au 18 décembre, et une surprise à la fin.",
+    ],
+  },
+  {
     version: "0.9.0",
     date: "7 novembre 2026",
     changes: [
