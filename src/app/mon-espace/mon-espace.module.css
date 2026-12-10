@@ -982,8 +982,8 @@
 
 .creditRow {
   display: grid;
-  grid-template-columns: 22px minmax(0, 0.85fr) minmax(0, 1fr) 32px;
-  align-items: center;
+  grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.25fr) 32px;
+  align-items: start;
   gap: 0.5rem;
 }
 
@@ -1091,4 +1091,79 @@
 .creditAdd:hover {
   color: #fff;
   border-color: rgba(255, 255, 255, 0.35);
+}
+
+.creditMove,
+.creditRemove {
+  margin-top: 3px;
+}
+
+.creditRoles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 38px;
+  padding: 0.25rem 0.35rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #121212;
+}
+
+.creditRoles:focus-within {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.creditChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 26px;
+  padding: 0 0.3rem 0 0.6rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.creditChip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #9a9a9a;
+  cursor: pointer;
+}
+
+.creditChip button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.creditChip svg {
+  width: 11px;
+  height: 11px;
+}
+
+.creditRoleInput {
+  flex: 1;
+  min-width: 90px;
+  height: 28px;
+  padding: 0 0.35rem;
+  border: none;
+  background: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.86rem;
+}
+
+.creditRoleInput:focus {
+  outline: none;
 }

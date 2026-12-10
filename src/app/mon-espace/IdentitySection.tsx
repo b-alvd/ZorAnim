@@ -15,6 +15,7 @@ import {
   CREDIT_NAME_MAX_LENGTH,
   CREDIT_ROLE_MAX_LENGTH,
   CREDIT_ROLES,
+  CREDIT_ROLES_PER_PERSON_MAX,
   CREDITS_MAX,
   type ProjectCredit,
 } from "@/lib/release-request";
@@ -484,7 +485,7 @@ type CreditsSlot = { credits: ProjectCredit[]; onEdit: () => void };
 
 function CreditsLine({ credits }: { credits: CreditsSlot }) {
   const n = credits.credits.length;
-  const roles = [...new Set(credits.credits.map((c) => c.role))];
+  const roles = [...new Set(credits.credits.flatMap((c) => c.roles))];
   return (
     <button
       type="button"
@@ -498,7 +499,17 @@ function CreditsLine({ credits }: { credits: CreditsSlot }) {
   );
 }
 
-type CreditDraft = ProjectCredit & { key: number };
+// draft: the role being typed, not yet added as a chip.
+type CreditDraft = ProjectCredit & { key: number; draft: string };
+
+const sameRole = (a: string, b: string) => a.toLocaleLowerCase("fr") === b.toLocaleLowerCase("fr");
+
+function addRole(row: CreditDraft, role: string): CreditDraft {
+  const value = role.trim().slice(0, CREDIT_ROLE_MAX_LENGTH);
+  if (!value || row.roles.length >= CREDIT_ROLES_PER_PERSON_MAX || row.roles.some((r) => sameRole(r, value)))
+    return { ...row, draft: "" };
+  return { ...row, roles: [...row.roles, value], draft: "" };
+}
 
 function CreditsForm({
   initial,
@@ -514,24 +525,18 @@ function CreditsForm({
   onSave: (credits: ProjectCredit[]) => void;
 }) {
   const [nextKey, setNextKey] = useState(initial.length + 1);
+  const empty = (key: number): CreditDraft => ({ name: "", artistId: null, roles: [], draft: "", key });
   const [rows, setRows] = useState<CreditDraft[]>(() =>
-    initial.length
-      ? initial.map((c, i) => ({ ...c, key: i }))
-      : [{ role: "", name: "", artistId: null, key: 0 }],
+    initial.length ? initial.map((c, i) => ({ ...c, roles: [...c.roles], draft: "", key: i })) : [empty(0)],
   );
   const linkOf = new Map(people.filter((p) => p.artistId).map((p) => [p.name.toLocaleLowerCase("fr"), p.artistId]));
-  const update = (key: number, patch: Partial<ProjectCredit>) =>
-    setRows((prev) =>
-      prev.map((r) => {
-        if (r.key !== key) return r;
-        const next = { ...r, ...patch };
-        // Typing a profile member's name links the credit to their page.
-        if (patch.name !== undefined) next.artistId = linkOf.get(patch.name.trim().toLocaleLowerCase("fr")) ?? null;
-        return next;
-      }),
-    );
+  const patch = (key: number, change: (row: CreditDraft) => CreditDraft) =>
+    setRows((prev) => prev.map((r) => (r.key === key ? change(r) : r)));
+  const setName = (key: number, name: string) =>
+    // Typing a profile member's name links the person to their page.
+    patch(key, (r) => ({ ...r, name, artistId: linkOf.get(name.trim().toLocaleLowerCase("fr")) ?? null }));
   const add = () => {
-    setRows((prev) => [...prev, { role: "", name: "", artistId: null, key: nextKey }]);
+    setRows((prev) => [...prev, empty(nextKey)]);
     setNextKey((k) => k + 1);
   };
   const move = (index: number, delta: number) =>
@@ -545,8 +550,8 @@ function CreditsForm({
   return (
     <div className={styles.dialog}>
       <p className={styles.dialogText}>
-        Qui a fait quoi ? Les crédits s&apos;affichent sur la fiche, dans l&apos;ordre de cette liste. Les personnes qui
-        ont un profil sur ZorAnim sont reliées à leur page.
+        Qui a fait quoi ? Une ligne par personne, avec un ou plusieurs rôles. Les crédits s&apos;affichent sur la fiche,
+        dans l&apos;ordre de cette liste. Les personnes qui ont un profil sur ZorAnim sont reliées à leur page.
       </p>
       <datalist id="credit-roles">
         {CREDIT_ROLES.map((r) => (
@@ -569,15 +574,6 @@ function CreditsForm({
                 ▼
               </button>
             </div>
-            <input
-              className={styles.creditInput}
-              list="credit-roles"
-              placeholder="Rôle (ex. Animation)"
-              aria-label="Rôle"
-              maxLength={CREDIT_ROLE_MAX_LENGTH}
-              value={r.role}
-              onChange={(e) => update(r.key, { role: e.target.value })}
-            />
             <div className={styles.creditNameWrap}>
               <input
                 className={styles.creditInput}
@@ -586,7 +582,7 @@ function CreditsForm({
                 aria-label="Nom"
                 maxLength={CREDIT_NAME_MAX_LENGTH}
                 value={r.name}
-                onChange={(e) => update(r.key, { name: e.target.value })}
+                onChange={(e) => setName(r.key, e.target.value)}
               />
               {r.artistId && (
                 <span className={styles.creditLinked} title="Relié à son profil ZorAnim">
@@ -594,10 +590,50 @@ function CreditsForm({
                 </span>
               )}
             </div>
+            <div className={styles.creditRoles}>
+              {r.roles.map((role) => (
+                <span key={role} className={styles.creditChip}>
+                  {role}
+                  <button
+                    type="button"
+                    aria-label={`Retirer le rôle ${role}`}
+                    onClick={() => patch(r.key, (x) => ({ ...x, roles: x.roles.filter((y) => y !== role) }))}
+                  >
+                    {Icon.close}
+                  </button>
+                </span>
+              ))}
+              {r.roles.length < CREDIT_ROLES_PER_PERSON_MAX && (
+                <input
+                  className={styles.creditRoleInput}
+                  list="credit-roles"
+                  placeholder={r.roles.length ? "+ rôle" : "Rôles (ex. Animation)"}
+                  aria-label="Ajouter un rôle"
+                  maxLength={CREDIT_ROLE_MAX_LENGTH}
+                  value={r.draft}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    // Picked from the list, or typed with a comma: added at once.
+                    if (CREDIT_ROLES.some((x) => x === value)) patch(r.key, (x) => addRole(x, value));
+                    else if (value.includes(",")) patch(r.key, (x) => value.split(",").reduce(addRole, x));
+                    else patch(r.key, (x) => ({ ...x, draft: value }));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      patch(r.key, (x) => addRole(x, x.draft));
+                    } else if (e.key === "Backspace" && !r.draft && r.roles.length) {
+                      patch(r.key, (x) => ({ ...x, roles: x.roles.slice(0, -1) }));
+                    }
+                  }}
+                  onBlur={() => patch(r.key, (x) => addRole(x, x.draft))}
+                />
+              )}
+            </div>
             <button
               type="button"
               className={styles.creditRemove}
-              aria-label="Retirer"
+              aria-label="Retirer la personne"
               onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}
             >
               {Icon.close}
@@ -616,7 +652,10 @@ function CreditsForm({
           type="button"
           className={styles.primaryBtn}
           disabled={pending}
-          onClick={() => onSave(rows.map(({ role, name, artistId }) => ({ role, name, artistId })))}
+          onClick={() =>
+            // A role still being typed counts too.
+            onSave(rows.map((x) => addRole(x, x.draft)).map(({ name, artistId, roles }) => ({ name, artistId, roles })))
+          }
         >
           {pending ? "Enregistrement…" : "Enregistrer"}
         </button>

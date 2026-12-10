@@ -133,12 +133,14 @@ export function reviewMessageProblem(message: string | null | undefined): string
 
 // ----- Detailed credits of a project -----
 
-export type ProjectCredit = { role: string; name: string; artistId: string | null };
+// One person and everything they did on the project.
+export type ProjectCredit = { name: string; artistId: string | null; roles: string[] };
 
 export const CREDIT_ROLES = [
   "Réalisation",
   "Scénario",
   "Storyboard",
+  "Dessin",
   "Character design",
   "Animation",
   "Décors",
@@ -152,42 +154,62 @@ export const CREDIT_ROLES = [
 ];
 
 export const CREDITS_MAX = 40;
+export const CREDIT_ROLES_PER_PERSON_MAX = 8;
 export const CREDIT_ROLE_MAX_LENGTH = 40;
 export const CREDIT_NAME_MAX_LENGTH = 60;
 
-// Trims, drops empty lines, checks lengths. Returns the clean list or an error.
+const lower = (s: string) => s.toLocaleLowerCase("fr");
+
+// Trims, drops empty lines and repeated roles, merges a person entered twice,
+// checks lengths. Also reads the first format ({ role, name } per line).
 export function cleanCredits(input: unknown): { credits: ProjectCredit[] } | { error: string } {
   if (!Array.isArray(input)) return { error: "Crédits invalides." };
   const credits: ProjectCredit[] = [];
+  const byPerson = new Map<string, ProjectCredit>();
   for (const raw of input) {
     const r = (raw ?? {}) as Record<string, unknown>;
-    const role = typeof r.role === "string" ? r.role.trim() : "";
     const name = typeof r.name === "string" ? r.name.trim() : "";
     const artistId = typeof r.artistId === "string" && r.artistId ? r.artistId : null;
-    if (!role && !name) continue;
-    if (!role) return { error: `Indique le rôle de ${name}.` };
-    if (!name) return { error: `Indique qui s'est occupé de « ${role} ».` };
-    if (role.length > CREDIT_ROLE_MAX_LENGTH) return { error: `Le rôle « ${role.slice(0, 20)}… » est trop long.` };
+    const rawRoles = Array.isArray(r.roles) ? r.roles : typeof r.role === "string" ? [r.role] : [];
+    const roles = rawRoles.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean);
+    if (!name && roles.length === 0) continue;
+    if (!name) return { error: `Indique qui s'est occupé de « ${roles[0]} ».` };
+    if (roles.length === 0) return { error: `Indique au moins un rôle pour ${name}.` };
     if (name.length > CREDIT_NAME_MAX_LENGTH) return { error: `Le nom « ${name.slice(0, 20)}… » est trop long.` };
-    credits.push({ role, name, artistId });
+    const long = roles.find((x) => x.length > CREDIT_ROLE_MAX_LENGTH);
+    if (long) return { error: `Le rôle « ${long.slice(0, 20)}… » est trop long.` };
+    const key = artistId ?? `name:${lower(name)}`;
+    let person = byPerson.get(key);
+    if (!person) {
+      person = { name, artistId, roles: [] };
+      byPerson.set(key, person);
+      credits.push(person);
+    }
+    for (const role of roles) if (!person.roles.some((x) => lower(x) === lower(role))) person.roles.push(role);
+    if (person.roles.length > CREDIT_ROLES_PER_PERSON_MAX)
+      return { error: `${CREDIT_ROLES_PER_PERSON_MAX} rôles au maximum pour ${name}.` };
   }
-  if (credits.length > CREDITS_MAX) return { error: `${CREDITS_MAX} crédits au maximum.` };
+  if (credits.length > CREDITS_MAX) return { error: `${CREDITS_MAX} personnes au maximum.` };
   return { credits };
 }
 
-// Consecutive people with the same role are shown on one line.
-export function groupCredits(credits: ProjectCredit[]): { role: string; people: ProjectCredit[] }[] {
-  const groups: { role: string; people: ProjectCredit[] }[] = [];
-  const byRole = new Map<string, { role: string; people: ProjectCredit[] }>();
+// For the sheet: one line per role, in order of first appearance, with
+// everyone who held it.
+export function groupCredits(
+  credits: ProjectCredit[]
+): { role: string; people: { name: string; artistId: string | null }[] }[] {
+  const groups: { role: string; people: { name: string; artistId: string | null }[] }[] = [];
+  const byRole = new Map<string, (typeof groups)[number]>();
   for (const c of credits) {
-    const key = c.role.toLocaleLowerCase("fr");
-    let g = byRole.get(key);
-    if (!g) {
-      g = { role: c.role, people: [] };
-      byRole.set(key, g);
-      groups.push(g);
+    for (const role of c.roles) {
+      let g = byRole.get(lower(role));
+      if (!g) {
+        g = { role, people: [] };
+        byRole.set(lower(role), g);
+        groups.push(g);
+      }
+      g.people.push({ name: c.name, artistId: c.artistId });
     }
-    g.people.push(c);
   }
   return groups;
 }

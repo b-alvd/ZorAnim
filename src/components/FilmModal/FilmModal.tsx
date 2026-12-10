@@ -386,6 +386,34 @@ export default function FilmModal({
             </div>
           )}
 
+          {/* Credits first: for a series, above its episode list. */}
+          {credits.length > 0 && (
+            <section className={styles.credits} aria-label="Crédits">
+              <h3 className={styles.creditsTitle}>Crédits</h3>
+              <dl className={styles.creditsList}>
+                {groupCredits(credits).map((g) => (
+                  <div key={g.role} className={styles.creditsRow}>
+                    <dt>{g.role}</dt>
+                    <dd>
+                      {g.people.map((p, i) => (
+                        <span key={`${p.name}-${i}`}>
+                          {i > 0 && ", "}
+                          {p.artistId ? (
+                            <Link href={`/artistes/${p.artistId}`} className={styles.creditsLink} onClick={requestClose}>
+                              {p.name}
+                            </Link>
+                          ) : (
+                            p.name
+                          )}
+                        </span>
+                      ))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
           {/* No episode out yet (coming soon): the list stays hidden. */}
           {outEpisodes.length > 0 && film.seriesTitle && (
             <div className={styles.episodesSection}>
@@ -455,33 +483,6 @@ export default function FilmModal({
                 </button>
               )}
             </div>
-          )}
-
-          {credits.length > 0 && (
-            <section className={styles.credits} aria-label="Crédits">
-              <h3 className={styles.creditsTitle}>Crédits</h3>
-              <dl className={styles.creditsList}>
-                {groupCredits(credits).map((g) => (
-                  <div key={g.role} className={styles.creditsRow}>
-                    <dt>{g.role}</dt>
-                    <dd>
-                      {g.people.map((p, i) => (
-                        <span key={`${p.name}-${i}`}>
-                          {i > 0 && ", "}
-                          {p.artistId ? (
-                            <Link href={`/artistes/${p.artistId}`} className={styles.creditsLink} onClick={requestClose}>
-                              {p.name}
-                            </Link>
-                          ) : (
-                            p.name
-                          )}
-                        </span>
-                      ))}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
           )}
 
           {!released ? (
