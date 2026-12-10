@@ -1,3 +1,4 @@
+import { PRIVATE_PAGE, fullTitle } from "@/lib/seo";
 import RefreshOnReturn from "@/components/RefreshOnReturn/RefreshOnReturn";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -99,6 +100,8 @@ async function loadRecent(userId: string) {
   const effectiveWatched = computeEffectiveWatchedIds(films, watchedIds, episodeIdsMap);
   return { films, favoriteIds, effectiveWatched };
 }
+
+export const metadata = { ...PRIVATE_PAGE, title: fullTitle("Profil") };
 
 export default async function ProfilPage({ searchParams }: { searchParams: Promise<{ onglet?: string }> }) {
   const user = await getCurrentUser();

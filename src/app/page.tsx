@@ -1,3 +1,4 @@
+import { SITE, seo } from "@/lib/seo";
 import RefreshOnReturn from "@/components/RefreshOnReturn/RefreshOnReturn";
 import Hero, { type HeroSlide } from "@/components/Hero/Hero";
 import Row from "@/components/Row/Row";
@@ -74,6 +75,9 @@ function heroSlide(film: CollapsedFilm, continueBy: Map<string, ContinueItem>, k
   const label = item.mode === "resume" ? "Reprendre" : item.mode === "next" ? "Épisode suivant" : "Lecture";
   return { film, playId: item.film.id, playLabel: `${label}${tag(item.film)}`, kicker };
 }
+
+// Home page: the site name and tagline (see src/lib/seo.ts).
+export const metadata = seo({ title: `${SITE.name} | ${SITE.tagline}`, description: SITE.description, path: "" });
 
 export default async function Home() {
   const [user, allFilms, settings] = await Promise.all([getCurrentUser(), getFilms(), getSiteSettings()]);

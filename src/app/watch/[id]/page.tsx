@@ -1,3 +1,4 @@
+import { fullTitle, seo, shortDescription } from "@/lib/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
@@ -22,19 +23,21 @@ import styles from "./watch.module.css";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const film = await getFilm(id);
-  if (!film) return { title: "Film introuvable | ZorAnim" };
+  if (!film) return { title: fullTitle("Contenu introuvable"), robots: { index: false } };
 
-  const description = film.synopsis.length > 160 ? `${film.synopsis.slice(0, 157)}...` : film.synopsis;
-  return {
-    title: `${film.title} | ZorAnim`,
-    description,
-    openGraph: {
-      title: film.title,
-      description,
-      images: [{ url: film.poster }],
-      type: "video.other",
-    },
-  };
+  // "Série · S1E2 · Titre" for an episode, the title alone for a film.
+  const name = film.seriesTitle
+    ? [film.seriesTitle, `S${film.seasonNumber ?? 1}E${film.episodeNumber ?? 1}`, film.title !== film.seriesTitle ? film.title : null]
+        .filter(Boolean)
+        .join(" · ")
+    : film.title;
+  return seo({
+    title: fullTitle(name),
+    description: shortDescription(film.synopsis),
+    path: `/watch/${film.id}`,
+    image: film.poster,
+    type: "video.other",
+  });
 }
 
 const SUGGESTION_COUNT = 4;

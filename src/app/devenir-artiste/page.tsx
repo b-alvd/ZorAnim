@@ -1,3 +1,4 @@
+import { pageSeo } from "@/lib/seo";
 import Link from "next/link";
 import InfoPage from "@/components/InfoPage/InfoPage";
 import FeatureGrid from "@/components/FeatureGrid/FeatureGrid";
@@ -55,6 +56,8 @@ const steps = [
     description: "Tu nous envoies tes courts-métrages au fil de l'eau, on s'occupe du reste.",
   },
 ];
+
+export const metadata = pageSeo("devenirArtiste", "/devenir-artiste");
 
 export default async function DevenirArtistePage() {
   const user = await getCurrentUser();

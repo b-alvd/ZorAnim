@@ -1,3 +1,4 @@
+import { SITE, fullTitle, seo, shortDescription } from "@/lib/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ArtistProfile from "@/components/ArtistProfile/ArtistProfile";
@@ -22,19 +23,15 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const artist = await getArtist(id);
-  if (!artist) return { title: "Artiste introuvable | ZorAnim" };
+  if (!artist) return { title: fullTitle("Artiste introuvable"), robots: { index: false } };
 
-  const description = artist.bio.length > 160 ? `${artist.bio.slice(0, 157)}...` : artist.bio;
-  return {
-    title: `${artist.name} | ZorAnim`,
-    description,
-    openGraph: {
-      title: artist.name,
-      description,
-      images: [{ url: artist.avatar }],
-      type: "profile",
-    },
-  };
+  return seo({
+    title: fullTitle(`${artist.name}, artiste`),
+    description: shortDescription(artist.bio || `Les animations de ${artist.name} sur ${SITE.name}.`),
+    path: `/artistes/${artist.id}`,
+    image: artist.avatar,
+    type: "profile",
+  });
 }
 
 export default async function ArtistPage({ params }: { params: Promise<{ id: string }> }) {

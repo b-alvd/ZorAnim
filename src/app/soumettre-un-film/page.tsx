@@ -1,3 +1,4 @@
+import { pageSeo } from "@/lib/seo";
 import Link from "next/link";
 import InfoPage from "@/components/InfoPage/InfoPage";
 import Steps from "@/components/Steps/Steps";
@@ -34,6 +35,8 @@ const steps = [
 
 // Explains how to propose a film or a series; the form itself lives in the
 // creator space ("Proposer un contenu").
+export const metadata = pageSeo("soumettreUnFilm", "/soumettre-un-film");
+
 export default async function SoumettreFilmPage() {
   const user = await getCurrentUser();
   const identities = user ? await getUserIdentities(user.id) : [];

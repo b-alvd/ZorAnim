@@ -1,10 +1,9 @@
+import { pageSeo } from "@/lib/seo";
 import HelpCenter from "@/components/HelpCenter/HelpCenter";
 import { CHANGELOG, CURRENT_VERSION } from "@/lib/changelog";
 import styles from "./changelog.module.css";
 
-export const metadata = {
-  title: "Mises à jour | ZorAnim",
-};
+export const metadata = pageSeo("misesAJour", "/mises-a-jour");
 
 export default function ChangelogPage() {
   return (

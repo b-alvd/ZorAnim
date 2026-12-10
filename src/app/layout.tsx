@@ -19,6 +19,7 @@ import {
   getSiteSettings,
   getUnreadNotificationCount,
 } from "@/db/queries";
+import { SITE, SITE_URL, seo, siteJsonLd } from "@/lib/seo";
 import "./globals.css";
 
 const montserrat = Montserrat({
@@ -27,9 +28,12 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-  title: "ZorAnim",
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE.name,
+  ...seo({ title: `${SITE.name} | ${SITE.tagline}`, description: SITE.description }),
 };
+
+const jsonLd = JSON.stringify(siteJsonLd()).replace(/</g, "\\u003c");
 
 export default async function RootLayout({
   children,
@@ -76,6 +80,8 @@ export default async function RootLayout({
   return (
     <html lang="fr" className={montserrat.variable}>
       <body>
+        {/* Site name and logo for Google (see src/lib/seo.ts). */}
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
         {user && <BanWatcher />}
         <Navbar user={user} notifications={notifications} unreadCount={unreadCount} />
         {children}

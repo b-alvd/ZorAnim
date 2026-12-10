@@ -1,12 +1,11 @@
+import { pageSeo } from "@/lib/seo";
 import Link from "next/link";
 import HelpCenter from "@/components/HelpCenter/HelpCenter";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import ContactForm from "./ContactForm";
 import styles from "./contact.module.css";
 
-export const metadata = {
-  title: "Contact | ZorAnim",
-};
+export const metadata = pageSeo("contact", "/contact");
 
 const infos = [
   {

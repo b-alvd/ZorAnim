@@ -1,3 +1,4 @@
+import { pageSeo } from "@/lib/seo";
 import Card from "@/components/Card/Card";
 import GuestBanner from "@/components/GuestBanner/GuestBanner";
 import Pagination from "@/components/Pagination/Pagination";
@@ -36,6 +37,8 @@ const SORTERS: Record<string, (a: RecentFilm, b: RecentFilm) => number> = {
 
 // The catalogue lists what can be watched now; upcoming content is on the
 // home page and in Nouveautés.
+export const metadata = pageSeo("catalogue", "/catalogue");
+
 export default async function CataloguePage({ searchParams }: { searchParams: Promise<Params> }) {
   const user = await getCurrentUser();
   const { q, page: pageParam, category, year, minRating, type, sort } = await searchParams;

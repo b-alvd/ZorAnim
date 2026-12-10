@@ -1,9 +1,8 @@
+import { pageSeo } from "@/lib/seo";
 import Link from "next/link";
 import HelpCenter, { LegalSection, Summary } from "@/components/HelpCenter/HelpCenter";
 
-export const metadata = {
-  title: "Conditions d'utilisation | ZorAnim",
-};
+export const metadata = pageSeo("conditions", "/conditions-utilisation");
 
 const SECTIONS = [
   { id: "objet", label: "Objet" },

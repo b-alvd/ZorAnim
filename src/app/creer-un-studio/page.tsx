@@ -1,3 +1,4 @@
+import { pageSeo } from "@/lib/seo";
 import Link from "next/link";
 import InfoPage from "@/components/InfoPage/InfoPage";
 import FeatureGrid from "@/components/FeatureGrid/FeatureGrid";
@@ -59,6 +60,8 @@ const steps = [
     description: "Depuis ton profil, invite d'autres artistes à rejoindre le studio.",
   },
 ];
+
+export const metadata = pageSeo("creerUnStudio", "/creer-un-studio");
 
 export default async function CreerUnStudioPage() {
   const user = await getCurrentUser();

@@ -1,3 +1,4 @@
+import { pageSeo } from "@/lib/seo";
 import RefreshOnReturn from "@/components/RefreshOnReturn/RefreshOnReturn";
 import Link from "next/link";
 import Card from "@/components/Card/Card";
@@ -66,6 +67,8 @@ async function loadNouveautes(userId: string | null) {
     isWatched,
   };
 }
+
+export const metadata = pageSeo("nouveautes", "/nouveautes");
 
 export default async function NouveautesPage() {
   const user = await getCurrentUser();

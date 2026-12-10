@@ -1,11 +1,10 @@
+import { pageSeo } from "@/lib/seo";
 import Link from "next/link";
 import HelpCenter from "@/components/HelpCenter/HelpCenter";
 import HelpFaq, { type FaqGroup } from "./HelpFaq";
 import styles from "./aide.module.css";
 
-export const metadata = {
-  title: "Aide | ZorAnim",
-};
+export const metadata = pageSeo("aide", "/aide");
 
 const groups: FaqGroup[] = [
   {

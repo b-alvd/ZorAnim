@@ -1,3 +1,4 @@
+import { PRIVATE_PAGE, fullTitle } from "@/lib/seo";
 import { redirect } from "next/navigation";
 import { getFavoriteDates, getFilms, getWatchEntries } from "@/db/queries";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -5,6 +6,8 @@ import { collapseSeries, splitComingSoon } from "@/lib/series";
 import { contentDuration, getContinueItems, getSeriesProgress } from "@/lib/progress";
 import { MIN_RESUME_SECONDS } from "@/lib/watch-progress";
 import MyList, { type ListItem } from "./MyList";
+
+export const metadata = { ...PRIVATE_PAGE, title: fullTitle("Ma liste") };
 
 export default async function MaListePage() {
   const user = await getCurrentUser();

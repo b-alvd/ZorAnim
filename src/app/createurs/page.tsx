@@ -1,3 +1,4 @@
+import { pageSeo } from "@/lib/seo";
 import Link from "next/link";
 import ArtistCard from "@/components/ArtistCard/ArtistCard";
 import { getArtists, getArtistStudios, getFilms, getStudios } from "@/db/queries";
@@ -5,6 +6,8 @@ import { countFilmsAndSeries, splitComingSoon } from "@/lib/series";
 import styles from "./createurs.module.css";
 
 // Artists and studios on one page, as two tabs (?type=studios).
+export const metadata = pageSeo("createurs", "/createurs");
+
 export default async function CreateursPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const { type } = await searchParams;
   const showStudios = type === "studios";

@@ -1,3 +1,4 @@
+import { PRIVATE_PAGE, fullTitle } from "@/lib/seo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -21,6 +22,8 @@ function statusOf(film: Parameters<typeof isReleased>[0]): ContentStatus {
   if (isAnnouncement(film)) return "announcement";
   return isReleased(film) ? "online" : "soon";
 }
+
+export const metadata = { ...PRIVATE_PAGE, title: fullTitle("Espace créateur") };
 
 export default async function MonEspacePage({
   searchParams,

@@ -1,3 +1,4 @@
+import { fullTitle, seo } from "@/lib/seo";
 import type { Metadata } from "next";
 import AdventCalendar from "@/components/Advent/AdventCalendar";
 import { ADVENT, DOOR_COUNT, adventState } from "@/lib/advent";
@@ -7,10 +8,11 @@ import styles from "@/components/Advent/Advent.module.css";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Calendrier de l'avent | ZorAnim",
+export const metadata: Metadata = seo({
+  title: fullTitle("Calendrier de l'avent"),
   description: `Une case par jour jusqu'au ${ADVENT.lastDay} décembre pour dévoiler une affiche.`,
-};
+  path: "/calendrier",
+});
 
 export default async function AdventPage() {
   const state = adventState();

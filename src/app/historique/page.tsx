@@ -1,3 +1,4 @@
+import { PRIVATE_PAGE, fullTitle } from "@/lib/seo";
 import RefreshOnReturn from "@/components/RefreshOnReturn/RefreshOnReturn";
 import { redirect } from "next/navigation";
 import Card from "@/components/Card/Card";
@@ -11,6 +12,8 @@ import {
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { collapseSeries, computeEffectiveWatchedIds } from "@/lib/series";
 import styles from "../catalogue/catalogue.module.css";
+
+export const metadata = { ...PRIVATE_PAGE, title: fullTitle("Historique") };
 
 export default async function HistoriquePage() {
   const user = await getCurrentUser();
