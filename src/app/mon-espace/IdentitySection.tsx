@@ -139,12 +139,25 @@ function StatusPill({ status }: { status: ContentStatus }) {
   return <span className={`${styles.status} ${styles[`status_${status}`]}`}>{STATUS_LABEL[status]}</span>;
 }
 
-function Stats({ rating, engagement }: { rating: number | null; engagement: Engagement }) {
+function Stats({
+  rating,
+  ratingCount,
+  engagement,
+}: {
+  rating: number | null;
+  // Number of reviews the rating is computed from.
+  ratingCount: number;
+  engagement: Engagement;
+}) {
   return (
     <div className={styles.stats}>
-      <span className={styles.statItem} title="Note moyenne">
+      <span
+        className={styles.statItem}
+        title={ratingCount ? `Note moyenne sur ${ratingCount} avis` : "Pas encore d'avis"}
+      >
         <span className={styles.starIcon}>{Icon.star}</span>
         {rating !== null ? rating.toFixed(1).replace(".", ",") : "—"}
+        {ratingCount > 0 && <span className={styles.ratingCount}>({formatCount(ratingCount)})</span>}
       </span>
       <span className={styles.statItem} title="Vues">
         {Icon.eye}
@@ -268,7 +281,7 @@ function FilmRow({
             </button>
           ))}
       </div>
-      <Stats rating={film.avgRating} engagement={engagement} />
+      <Stats rating={film.avgRating} ratingCount={film.ratingCount} engagement={engagement} />
       <div className={styles.rowActions}>
         {team && (
           <IconButton label="Équipe du projet" onClick={team.onEdit}>
@@ -330,7 +343,7 @@ function SeriesRow({
           </span>
           {team && <TeamLine team={team} />}
         </div>
-        <Stats rating={cover.avgRating} engagement={total} />
+        <Stats rating={cover.avgRating} ratingCount={cover.ratingCount} engagement={total} />
         <div className={styles.rowActions}>
           {team && (
             <IconButton label="Équipe de la série" onClick={team.onEdit}>
@@ -358,7 +371,11 @@ function SeriesRow({
               <span className={styles.episodeTag}>{formatEpisodeTag(ep)}</span>
               <span className={styles.episodeTitle}>{ep.title}</span>
               <StatusPill status={status[ep.id]} />
-              <Stats rating={ep.episodeAvgRating} engagement={engagement[ep.id] ?? { views: 0, comments: 0 }} />
+              <Stats
+                rating={ep.episodeAvgRating}
+                ratingCount={ep.episodeRatingCount}
+                engagement={engagement[ep.id] ?? { views: 0, comments: 0 }}
+              />
               <div className={styles.rowActions}>
                 <IconButton label="Modifier l'épisode" onClick={() => onEditEpisode(ep.id)}>
                   {Icon.edit}
@@ -709,6 +726,7 @@ export default function IdentitySection({
     engagement,
   );
   const rated = rows.map(rowRating).filter((r): r is number => r !== null);
+  const reviewCount = rows.reduce((sum, r) => sum + (r.type === "film" ? r.film.ratingCount : r.episodes[0].ratingCount), 0);
   const avgRating = rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
 
   const editingFilm = films.find((f) => f.id === editingFilmId) ?? null;
@@ -741,7 +759,7 @@ export default function IdentitySection({
     {
       label: "Note moyenne",
       value: avgRating === null ? "—" : avgRating.toFixed(1).replace(".", ","),
-      sub: avgRating === null ? undefined : "sur 5",
+      sub: avgRating === null ? undefined : `sur 5 · ${formatCount(reviewCount)} avis`,
     },
   ];
 

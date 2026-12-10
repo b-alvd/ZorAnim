@@ -7,7 +7,6 @@ import {
   getFilms,
   getWatchEntries,
   getWatchPosition,
-  incrementGuestView,
   incrementTrailerView,
   markWatched,
 } from "@/db/queries";
@@ -104,8 +103,10 @@ export default async function WatchPage({
 
   const livePremiere = getPremiereStatus(film) === "preview";
 
+  // Opening the page puts it in the member's history; the view itself is
+  // counted by the player once the video has really played (useViewCounter).
   if (livePremiere) {
-    await (user ? markWatched(user.id, film.id) : incrementGuestView(film.id));
+    if (user) await markWatched(user.id, film.id);
     return (
       <main className={styles.page}>
         <PremiereVideoPlayer film={film} />
@@ -127,7 +128,7 @@ export default async function WatchPage({
     episodes.filter((ep) => entries.has(ep.id)).map((ep) => [ep.id, entries.get(ep.id)!.position])
   );
   const lockedEpisodeIds = episodes.filter((ep) => !isReleased(ep)).map((ep) => ep.id);
-  await (user ? markWatched(user.id, film.id) : incrementGuestView(film.id));
+  if (user) await markWatched(user.id, film.id);
 
   return (
     <main className={styles.page}>
@@ -138,6 +139,7 @@ export default async function WatchPage({
         autoplay={autoplay === "1"}
         resumeAt={resumeAt}
         trackProgress={!!user}
+        countView
         episodeProgress={episodeProgress}
         lockedEpisodeIds={lockedEpisodeIds}
       />

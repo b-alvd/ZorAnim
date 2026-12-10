@@ -1362,17 +1362,57 @@ export async function getFilmEngagement(filmIds: string[]): Promise<Map<string, 
   const map = new Map<string, { views: number; comments: number }>();
   if (filmIds.length === 0) return map;
 
-  const [viewRows, commentRows, guestViewRows] = await Promise.all([
-    db.select({ filmId: watchHistory.filmId }).from(watchHistory).where(inArray(watchHistory.filmId, filmIds)),
+  const [memberViews, commentRows, guestViewRows] = await Promise.all([
+    getMemberViewCounts(filmIds),
     db.select({ filmId: comments.filmId }).from(comments).where(inArray(comments.filmId, filmIds)),
     db.select({ id: films.id, guestViewCount: films.guestViewCount }).from(films).where(inArray(films.id, filmIds)),
   ]);
 
-  for (const id of filmIds) map.set(id, { views: 0, comments: 0 });
-  for (const r of viewRows) map.get(r.filmId)!.views += 1;
+  for (const id of filmIds) map.set(id, { views: memberViews.get(id) ?? 0, comments: 0 });
   for (const r of commentRows) map.get(r.filmId)!.comments += 1;
   for (const r of guestViewRows) map.get(r.id)!.views += r.guestViewCount;
   return map;
+}
+
+// ----- Views (migration 0048) -----
+// A view is a playback of at least 10 seconds, counted at most once per
+// viewer and content every 12 hours (the player keeps track, see
+// useViewCounter). Members' views go to films.member_view_count, guests' to
+// guest_view_count. Read with raw SQL: before the migration, members' views
+// fall back to one per member who opened the content (watch_history).
+export async function getMemberViewCounts(filmIds?: string[]): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (filmIds && filmIds.length === 0) return map;
+  const idList = filmIds ? sql.join(filmIds.map((id) => sql`${id}`), sql`, `) : null;
+  try {
+    const rows = await db.all<{ id: string; n: number }>(
+      idList
+        ? sql`SELECT id, member_view_count AS n FROM films WHERE id IN (${idList})`
+        : sql`SELECT id, member_view_count AS n FROM films`
+    );
+    for (const r of rows) map.set(r.id, r.n ?? 0);
+  } catch (e) {
+    if (!isMissingColumn(e)) throw e;
+    const rows = await db
+      .select({ filmId: watchHistory.filmId })
+      .from(watchHistory)
+      .where(filmIds ? inArray(watchHistory.filmId, filmIds) : undefined);
+    for (const r of rows) map.set(r.filmId, (map.get(r.filmId) ?? 0) + 1);
+  }
+  return map;
+}
+
+export async function recordView(filmId: string, isMember: boolean): Promise<void> {
+  if (!isMember) {
+    await incrementGuestView(filmId);
+    return;
+  }
+  try {
+    await db.run(sql`UPDATE films SET member_view_count = member_view_count + 1 WHERE id = ${filmId}`);
+  } catch (e) {
+    // Before migration 0048, members' views are their watch history.
+    if (!isMissingColumn(e)) throw e;
+  }
 }
 
 export async function getWatchedFilmIds(userId: string): Promise<Set<string>> {
@@ -2260,6 +2300,7 @@ export type DashboardStats = {
 };
 
 export async function getDashboardStats(): Promise<DashboardStats> {
+  const memberViewCounts = await getMemberViewCounts();
   const [
     filmRows,
     artistRows,
@@ -2370,7 +2411,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     .sort((a, b) => b.count - a.count);
 
   const viewsByFilm = new Map<string, number>();
-  for (const w of watchRows) viewsByFilm.set(w.filmId, (viewsByFilm.get(w.filmId) ?? 0) + 1);
+  for (const [id, n] of memberViewCounts) if (n > 0) viewsByFilm.set(id, (viewsByFilm.get(id) ?? 0) + n);
   for (const f of filmRows) {
     if (f.guestViewCount > 0) viewsByFilm.set(f.id, (viewsByFilm.get(f.id) ?? 0) + f.guestViewCount);
   }
@@ -2450,7 +2491,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   };
 
   const memberViewsByFilm = new Map<string, number>();
-  for (const w of watchRows) memberViewsByFilm.set(w.filmId, (memberViewsByFilm.get(w.filmId) ?? 0) + 1);
+  for (const [id, n] of memberViewCounts) if (n > 0) memberViewsByFilm.set(id, n);
 
   const viewStatsByContent = new Map<string, { memberViews: number; guestViews: number; viewers: Set<string> }>();
   const viewStatsOf = (key: string) => {
@@ -2458,11 +2499,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     viewStatsByContent.set(key, e);
     return e;
   };
-  for (const w of watchRows) {
-    const e = viewStatsOf(contentKeyOf(w.filmId));
-    e.memberViews += 1;
-    e.viewers.add(w.userId);
-  }
+  for (const w of watchRows) viewStatsOf(contentKeyOf(w.filmId)).viewers.add(w.userId);
+  for (const [id, n] of memberViewCounts) if (n > 0 && filmMap.has(id)) viewStatsOf(contentKeyOf(id)).memberViews += n;
   for (const f of filmRows) if (f.guestViewCount > 0) viewStatsOf(contentKeyOf(f.id)).guestViews += f.guestViewCount;
 
   const topContents = [...viewStatsByContent.entries()]
@@ -2654,6 +2692,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     }));
 
   const guestViews = filmRows.reduce((sum, f) => sum + f.guestViewCount, 0);
+  const totalMemberViews = [...memberViewCounts.values()].reduce((sum, n) => sum + n, 0);
 
   return {
     filmCount: contentRepresentatives.length,
@@ -2664,8 +2703,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     pendingCount: filmSubs.length + artistSubs.length,
     openMessageCount: messages.filter((m) => m.status === "open").length,
     pendingInviteCount: inviteRows.length,
-    totalViews: watchRows.length + guestViews,
-    memberViews: watchRows.length,
+    totalViews: totalMemberViews + guestViews,
+    memberViews: totalMemberViews,
     guestViews,
     totalFavorites: favoriteRows.length,
     ratingCount: ratingRows.length,

@@ -6,6 +6,7 @@ import type { Film } from "@/data/types";
 import { getPremiereSegment, getPremiereStatus, premiereAdSeconds } from "@/lib/premiere";
 import ViewerCounter from "@/components/ViewerCounter/ViewerCounter";
 import playerStyles from "@/components/VideoPlayer/VideoPlayer.module.css";
+import { useViewCounter } from "@/lib/useViewCounter";
 import styles from "./PremiereVideoPlayer.module.css";
 
 function formatTimeFull(seconds: number) {
@@ -52,6 +53,9 @@ export default function PremiereVideoPlayer({ film }: { film: Film }) {
   useEffect(() => {
     segmentRef.current = segment;
   }, [segment]);
+
+  // The ad before the episode doesn't count as a view.
+  useViewCounter(videoRef, film.id, segment === "main");
 
   useEffect(() => {
     const video = videoRef.current;

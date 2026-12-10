@@ -77,6 +77,15 @@ export function parseReleaseRequest(raw: unknown): ReleaseRequest {
 }
 
 // Error message when the dates don't fit the chosen mode, null when fine.
+// Longest "Message pour l'équipe" accepted with a proposal.
+export const NOTE_MAX_LENGTH = 1000;
+
+export function noteProblem(note: string | null | undefined): string | null {
+  return (note ?? "").trim().length > NOTE_MAX_LENGTH
+    ? `Le message pour l'équipe est trop long (${NOTE_MAX_LENGTH} caractères maximum).`
+    : null;
+}
+
 export function validateReleaseRequest(r: ReleaseRequest, now: number): string | null {
   if (r.mode === "scheduled") {
     if (!r.releaseAt) return "Choisis la date de sortie.";

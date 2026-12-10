@@ -10,7 +10,7 @@ import type { Artist, Film } from "@/data/types";
 import { RATING_OPTIONS } from "@/lib/ratings";
 import { proposeFilmAction, proposeSeriesAction } from "./submitActions";
 import ReleasePicker, { RELEASE_DRAFT_NOW, TrailersEditor, draftToRequest, type ReleaseDraft } from "./ReleasePicker";
-import type { ReleaseTrailer } from "@/lib/release-request";
+import { NOTE_MAX_LENGTH, type ReleaseTrailer } from "@/lib/release-request";
 import adminStyles from "@/app/admin/shared.module.css";
 import styles from "./propose.module.css";
 
@@ -525,8 +525,12 @@ export default function ProposeDialog({
                 rows={3}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
+                maxLength={NOTE_MAX_LENGTH}
                 placeholder="Facultatif : une précision sur la sortie, une demande particulière…"
               />
+              <span className={`${styles.noteCount} ${note.length >= NOTE_MAX_LENGTH ? styles.noteCountFull : ""}`}>
+                {note.length} / {NOTE_MAX_LENGTH}
+              </span>
             </div>
           </FormSection>
 

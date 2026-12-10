@@ -11,6 +11,7 @@ import {
   type FilmSubmissionInput,
 } from "@/db/queries";
 import {
+  noteProblem,
   parseReleaseRequest,
   validateReleaseRequest,
   type ReleaseRequest,
@@ -91,6 +92,8 @@ export async function proposeFilmAction(proposal: FilmProposal): Promise<SubmitR
   const who = await resolveIdentity(proposal.identityId);
   if ("error" in who) return { error: who.error };
   const release = parseReleaseRequest({ ...proposal.release, replacesId: proposal.replacesAnnouncementId ?? null });
+  const tooLong = noteProblem(release.note);
+  if (tooLong) return { error: tooLong };
   const announcement = release.mode === "announcement";
   if (release.replacesId) {
     const fiche = await getFilm(release.replacesId);
@@ -135,6 +138,8 @@ export async function proposeSeriesAction(proposal: SeriesProposal): Promise<Sub
   if ("error" in who) return { error: who.error };
   const seriesTitle = proposal.seriesTitle.trim();
   if (!seriesTitle) return { error: "Le titre de la série est requis." };
+  const tooLong = noteProblem(proposal.note);
+  if (tooLong) return { error: tooLong };
 
   // Announced series: one fiche, no episode yet.
   if (proposal.announcement) {
@@ -174,12 +179,13 @@ export async function proposeSeriesAction(proposal: SeriesProposal): Promise<Sub
   if (proposal.episodes.length === 0) return { error: "Ajoute au moins un épisode." };
 
   const entries: { input: FilmSubmissionInput; release: ReleaseRequest }[] = [];
-  for (const ep of proposal.episodes) {
+  for (const [index, ep] of proposal.episodes.entries()) {
     const label = `Épisode S${ep.seasonNumber}E${ep.episodeNumber}`;
     const problem = checkCommon(ep, label);
     if (problem) return { error: problem };
-    // The series-wide message goes with each episode, so the admin sees it on every request.
-    const release = parseReleaseRequest({ ...ep.release, note: proposal.note });
+    // The message is for the whole proposal: kept on its first episode only,
+    // so the team reads it once rather than on every request.
+    const release = parseReleaseRequest({ ...ep.release, note: index === 0 ? proposal.note : null });
     // An episode always comes with its video; only a whole series is announced.
     if (release.mode === "announcement") return { error: `${label} : un épisode ne peut pas être une annonce.` };
     const releaseProblem = validateReleaseRequest(release, Date.now());

@@ -8,6 +8,7 @@ import PauseScreen from "./PauseScreen";
 import { episodeName, formatEpisodeTag } from "@/lib/series";
 import { isFinished, MIN_RESUME_SECONDS } from "@/lib/watch-progress";
 import { markProgressChanged } from "@/components/RefreshOnReturn/RefreshOnReturn";
+import { useViewCounter } from "@/lib/useViewCounter";
 import styles from "./VideoPlayer.module.css";
 
 const DEFAULT_VOLUME = 0.5;
@@ -29,6 +30,7 @@ export default function VideoPlayer({
   autoplay = false,
   resumeAt = 0,
   trackProgress = false,
+  countView = false,
   episodeProgress = {},
   lockedEpisodeIds = [],
 }: {
@@ -40,6 +42,8 @@ export default function VideoPlayer({
   resumeAt?: number;
   // Saves the playback position for "Reprendre" (signed-in users only).
   trackProgress?: boolean;
+  // Counts a view once enough has been played (not for trailers).
+  countView?: boolean;
   // Per episode: absent = not watched, 0 = finished, > 0 = stopped there.
   episodeProgress?: Record<string, number>;
   // Episodes not released yet (premiere, scheduled release).
@@ -48,6 +52,7 @@ export default function VideoPlayer({
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  useViewCounter(videoRef, film.id, countView);
 
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);

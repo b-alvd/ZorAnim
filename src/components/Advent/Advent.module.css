@@ -119,7 +119,7 @@
   border-radius: 999px;
   border: 1px solid rgba(229, 9, 20, 0.45);
   background: rgba(229, 9, 20, 0.12);
-  color: #ffb3b7;
+  color: var(--accent-bright);
   font-family: inherit;
   font-size: 0.8rem;
   font-weight: 700;
