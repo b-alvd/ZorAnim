@@ -9,7 +9,7 @@ import { episodeName, formatEpisodeTag } from "@/lib/series";
 import { isFinished, MIN_RESUME_SECONDS } from "@/lib/watch-progress";
 import { markProgressChanged } from "@/components/RefreshOnReturn/RefreshOnReturn";
 import { useViewCounter } from "@/lib/useViewCounter";
-import { useAdaptiveVideo } from "@/lib/adaptiveVideo";
+import { useAdaptiveVideo, type VideoQuality } from "@/lib/adaptiveVideo";
 import styles from "./VideoPlayer.module.css";
 
 const DEFAULT_VOLUME = 0.5;
@@ -210,13 +210,22 @@ export default function VideoPlayer({
     startedRef.current = true;
     video.volume = DEFAULT_VOLUME;
     if (!autoplay) return;
-    video.play().catch(() => {
-      // Autoplay with sound blocked: start muted rather than not at all.
-      video.muted = true;
-      setMuted(true);
-      setMutedByBrowser(true);
-      video.play().catch(() => {});
-    });
+    const start = (retried: boolean) =>
+      video.play().catch((err: unknown) => {
+        const name = err instanceof DOMException ? err.name : "";
+        if (name === "NotAllowedError") {
+          // Autoplay with sound blocked: start muted rather than not at all.
+          video.muted = true;
+          setMuted(true);
+          setMutedByBrowser(true);
+          video.play().catch(() => {});
+        } else if (!retried) {
+          // Interrupted (the source was still being set up): try again,
+          // still with sound, once the video can play.
+          video.addEventListener("canplay", () => void start(true), { once: true });
+        }
+      });
+    void start(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.ready]);
 
@@ -247,7 +256,15 @@ export default function VideoPlayer({
       if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
     };
   }, [playing]);
-  const showControls = controlsVisible || !playing;
+  // The settings menu keeps the controls on screen while it is open.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const showControls = controlsVisible || !playing || settingsOpen;
+  const changeSpeed = (value: number) => {
+    const video = videoRef.current;
+    if (video) video.playbackRate = value;
+    setSpeed(value);
+  };
 
   const togglePlay = () => {
     const video = videoRef.current;
@@ -474,6 +491,16 @@ export default function VideoPlayer({
               </div>
             </div>
             <div className={styles.rowRight}>
+              <SettingsMenu
+                open={settingsOpen}
+                onOpenChange={setSettingsOpen}
+                qualities={source.qualities}
+                quality={source.quality}
+                playingHeight={source.playingHeight}
+                onQuality={source.setQuality}
+                speed={speed}
+                onSpeed={changeSpeed}
+              />
               <button className={styles.iconBtn} onClick={toggleFullscreen} aria-label="Plein écran">
                 {fullscreen ? (
                   <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" strokeWidth="1.75">
@@ -487,6 +514,134 @@ export default function VideoPlayer({
               </button>
             </div>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+const formatSpeed = (v: number) => (v === 1 ? "Normale" : `${String(v).replace(".", ",")}×`);
+
+// Quality (when the video is an adaptive stream) and playback speed.
+function SettingsMenu({
+  open,
+  onOpenChange,
+  qualities,
+  quality,
+  playingHeight,
+  onQuality,
+  speed,
+  onSpeed,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  qualities: VideoQuality[];
+  quality: number;
+  playingHeight: number | null;
+  onQuality: (index: number) => void;
+  speed: number;
+  onSpeed: (value: number) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<"main" | "quality" | "speed">("main");
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onOpenChange(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onOpenChange(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, onOpenChange]);
+
+  const autoLabel = playingHeight ? `Auto (${playingHeight}p)` : "Auto";
+  const qualityLabel = quality === -1 ? autoLabel : `${qualities.find((q) => q.index === quality)?.height ?? ""}p`;
+  const check = (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+
+  return (
+    <div className={styles.settings} ref={ref}>
+      <button
+        className={`${styles.iconBtn} ${styles.settingsBtn} ${open ? styles.settingsBtnOpen : ""}`}
+        onClick={() => {
+          setPanel("main");
+          onOpenChange(!open);
+        }}
+        aria-label="Réglages"
+        aria-expanded={open}
+      >
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.75">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+        </svg>
+      </button>
+      {open && (
+        <div className={styles.settingsMenu} role="menu">
+          {panel === "main" && (
+            <>
+              {qualities.length > 0 && (
+                <button className={styles.settingsItem} role="menuitem" onClick={() => setPanel("quality")}>
+                  <span>Qualité</span>
+                  <span className={styles.settingsValue}>{qualityLabel} ›</span>
+                </button>
+              )}
+              <button className={styles.settingsItem} role="menuitem" onClick={() => setPanel("speed")}>
+                <span>Vitesse</span>
+                <span className={styles.settingsValue}>{formatSpeed(speed)} ›</span>
+              </button>
+            </>
+          )}
+          {panel !== "main" && (
+            <button className={`${styles.settingsItem} ${styles.settingsBack}`} onClick={() => setPanel("main")}>
+              ‹ {panel === "quality" ? "Qualité" : "Vitesse"}
+            </button>
+          )}
+          {panel === "quality" &&
+            [{ index: -1, label: autoLabel }, ...qualities.map((q) => ({ index: q.index, label: `${q.height}p` }))].map(
+              (q) => (
+                <button
+                  key={q.index}
+                  className={styles.settingsItem}
+                  role="menuitemradio"
+                  aria-checked={quality === q.index}
+                  onClick={() => {
+                    onQuality(q.index);
+                    onOpenChange(false);
+                  }}
+                >
+                  <span>{q.label}</span>
+                  {quality === q.index && check}
+                </button>
+              ),
+            )}
+          {panel === "speed" &&
+            SPEEDS.map((v) => (
+              <button
+                key={v}
+                className={styles.settingsItem}
+                role="menuitemradio"
+                aria-checked={speed === v}
+                onClick={() => {
+                  onSpeed(v);
+                  onOpenChange(false);
+                }}
+              >
+                <span>{formatSpeed(v)}</span>
+                {speed === v && check}
+              </button>
+            ))}
         </div>
       )}
     </div>

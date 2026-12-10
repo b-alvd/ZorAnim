@@ -7,24 +7,13 @@ export type ChangelogEntry = {
 // Newest first. Keep entries short and user-facing, not commit-by-commit.
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.3.0",
-    date: "10 décembre 2026",
-    changes: [
-      "Lecture en qualité adaptative : la qualité de la vidéo s'ajuste à ta connexion pendant la lecture, pour démarrer plus vite et éviter les coupures, surtout sur mobile.",
-    ],
-  },
-  {
-    version: "1.2.0",
-    date: "10 décembre 2026",
-    changes: [
-      "Crédits détaillés : indique qui a fait quoi sur chaque film ou série (réalisation, dessin, animation, musique, voix…) depuis ton Espace créateur, avec autant de rôles que tu veux par personne. Les crédits s'affichent sur la fiche, avec un lien vers la page des personnes qui ont un profil sur ZorAnim.",
-    ],
-  },
-  {
     version: "1.1.0",
     date: "10 décembre 2026",
     changes: [
-      "Réponses de l'équipe : quand l'équipe accepte ou refuse une proposition, elle peut t'écrire un message, par exemple pour expliquer ce qu'il faut corriger. Tu le retrouves dans ton Espace créateur, avec un bouton pour reproposer.",
+      "Lecture en qualité adaptative : la vidéo s'ajuste à ta connexion, pour démarrer plus vite et éviter les coupures.",
+      "Lecteur : un menu Réglages pour choisir la qualité et la vitesse de lecture.",
+      "Crédits détaillés : indique qui a fait quoi sur chaque film ou série, avec plusieurs rôles par personne. Ils s'affichent sur la fiche, avec un lien vers la page des artistes.",
+      "Réponses de l'équipe : un message quand ta proposition est acceptée ou refusée, à retrouver dans ton Espace créateur avec un bouton pour reproposer.",
     ],
   },
   {

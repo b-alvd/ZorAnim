@@ -10,14 +10,23 @@ import { requestHlsStream } from "@/lib/storage";
 //
 //   npx tsx --env-file=.env.prod scripts/prepare-hls.ts           (list)
 //   npx tsx --env-file=.env.prod scripts/prepare-hls.ts --apply   (prepare)
+//
+// Needs CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET
+// of the account hosting the videos. If they're only in .env.local, load it
+// first: the last file wins, so the database stays the one of .env.prod.
+//   npx tsx --env-file=.env.local --env-file=.env.prod scripts/prepare-hls.ts --apply
 
-const CLOUDINARY_VIDEO = /^https:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/(.+)$/;
+const CLOUDINARY_VIDEO = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/video\/upload\/(.+)$/;
+
+function cloudOf(url: string): string | null {
+  return CLOUDINARY_VIDEO.exec(url.split("?")[0])?.[1] ?? null;
+}
 
 // .../video/upload/[transformations/]v123/folder/id.mp4 → folder/id
 function publicIdOf(url: string): string | null {
   const match = CLOUDINARY_VIDEO.exec(url.split("?")[0]);
   if (!match) return null;
-  const rest = match[1];
+  const rest = match[2];
   const version = rest.search(/(^|\/)v\d+\//);
   const path = version >= 0 ? rest.slice(version).replace(/^\/?v\d+\//, "") : rest;
   return path.replace(/\.[a-z0-9]+$/i, "") || null;
@@ -35,11 +44,35 @@ async function main() {
     // No trailers table yet.
   }
 
-  const ids = [...new Set([...urls].map(publicIdOf).filter((id): id is string => !!id))];
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const missing = ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"].filter((k) => !process.env[k]);
+  const clouds = new Set([...urls].map(cloudOf).filter((c): c is string => !!c));
+  // Only the videos of the account whose keys are given can be prepared.
+  const ids = [
+    ...new Set(
+      [...urls]
+        .filter((u) => !cloudName || cloudOf(u) === cloudName)
+        .map(publicIdOf)
+        .filter((id): id is string => !!id)
+    ),
+  ];
   console.log(`${ids.length} vidéo(s) Cloudinary trouvée(s) sur ${urls.size} lien(s).`);
+  if (cloudName && [...clouds].some((c) => c !== cloudName)) {
+    console.log(
+      `Attention : des vidéos sont sur un autre compte Cloudinary que celui des clés (${[...clouds].filter((c) => c !== cloudName).length} compte(s)), elles sont ignorées.`
+    );
+  }
   if (!apply) {
     for (const id of ids) console.log(`  ${id}`);
     console.log("Ajoute --apply pour lancer la préparation.");
+    return;
+  }
+
+  if (missing.length) {
+    console.error(
+      `Il manque ${missing.join(", ")}. Ajoute-les à ce fichier d'environnement, ou charge d'abord celui qui les a :\n  npx tsx --env-file=.env.local --env-file=.env.prod scripts/prepare-hls.ts --apply`
+    );
+    process.exitCode = 1;
     return;
   }
 

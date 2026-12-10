@@ -411,3 +411,66 @@
   background: var(--accent, #e50914);
   border-color: var(--accent, #e50914);
 }
+
+/* ---------- Settings (quality, speed) ---------- */
+
+.settings {
+  position: relative;
+}
+
+.settingsBtn svg {
+  transition: transform 0.25s ease;
+}
+
+.settingsBtnOpen svg {
+  transform: rotate(45deg);
+}
+
+.settingsMenu {
+  position: absolute;
+  right: 0;
+  /* Above the progress bar and the time, not over them. */
+  bottom: calc(100% + 3rem);
+  min-width: 220px;
+  padding: 0.35rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 18, 18, 0.96);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  z-index: 5;
+}
+
+.settingsItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settingsItem:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.settingsValue {
+  color: #a8a8a8;
+  font-size: 0.85rem;
+}
+
+.settingsBack {
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px 8px 0 0;
+  color: #cfcfcf;
+  font-weight: 700;
+}
