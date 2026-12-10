@@ -208,11 +208,11 @@ export default async function ArtistProfile({
                   </>
                 );
                 return p.href ? (
-                  <Link key={p.key} href={p.href} className={styles.person}>
+                  <Link key={p.key} href={p.href} className={`${styles.person} ${p.square ? styles.personSquare : ""}`}>
                     {inner}
                   </Link>
                 ) : (
-                  <div key={p.key} className={styles.person}>
+                  <div key={p.key} className={`${styles.person} ${p.square ? styles.personSquare : ""}`}>
                     {inner}
                   </div>
                 );

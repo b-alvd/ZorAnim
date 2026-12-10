@@ -261,6 +261,12 @@
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
+/* A studio's square logo sits in a rounded card whose corners follow the
+   logo's (logo radius + padding), rather than in a pill. */
+.personSquare {
+  border-radius: 18px;
+}
+
 a.person:hover {
   border-color: rgba(255, 255, 255, 0.25);
   background: #161616;
@@ -283,6 +289,16 @@ a.person:hover {
 
 .chipAvatarSquare {
   border-radius: 10px;
+}
+
+/* A light edge, so logos with a white or transparent background keep their shape. */
+.chipAvatar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  pointer-events: none;
 }
 
 .chipAvatar img {
