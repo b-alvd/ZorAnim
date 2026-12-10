@@ -7,6 +7,7 @@ import {
   getPortfolioUrl,
   getArtist,
   getArtists,
+  getArtistStudioCredit,
   getArtistStudios,
   getFavoriteFilmIds,
   getFilmsByArtist,
@@ -45,14 +46,17 @@ export default async function ArtistPage({ params }: { params: Promise<{ id: str
     getPortfolioUrl("artist", artist.id),
   ]);
 
-  const [ownFilms, favoriteIds, watchedIds, artistStudios] = await Promise.all([
+  const [ownFilms, favoriteIds, watchedIds, artistStudios, isCredited] = await Promise.all([
     getFilmsByArtist(artist.id),
     user ? getFavoriteFilmIds(user.id) : Promise.resolve(new Set<string>()),
     user ? getWatchedFilmIds(user.id) : Promise.resolve(new Set<string>()),
     getArtistStudios(artist.id),
+    getArtistStudioCredit(artist.id),
   ]);
 
-  const studioFilms = (await Promise.all(artistStudios.map((s) => getFilmsByStudio(s.id)))).flat();
+  // Studio projects only where the studio's owner credited this artist (or
+  // hasn't chosen a team yet).
+  const studioFilms = (await Promise.all(artistStudios.map((s) => getFilmsByStudio(s.id)))).flat().filter(isCredited);
   const artistFilms = [...ownFilms, ...studioFilms];
 
   return (

@@ -852,3 +852,92 @@
   gap: 0.6rem;
   flex-wrap: wrap;
 }
+
+/* ---------- Project team (studio owner) ---------- */
+
+.teamLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 0.15rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #9a9a9a;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.teamLine span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teamLine:hover {
+  color: #fff;
+}
+
+.teamList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.teamMember {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: #121212;
+  cursor: pointer;
+}
+
+.teamMember:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.teamMember input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.teamAvatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #2a2a2a;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.teamAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.teamName {
+  flex: 1;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.teamRole {
+  font-size: 0.72rem;
+  color: #ff6b73;
+}

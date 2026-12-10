@@ -10,6 +10,9 @@ import {
   getFilmsByArtist,
   getFilmsByStudio,
   getPendingSubmissionsWithRelease,
+  getStudioCreditMembers,
+  getStudioProjectCredits,
+  getStudiosOwnedBy,
   getUserIdentities,
 } from "@/db/queries";
 import { mergeCategories } from "@/lib/categories";
@@ -34,11 +37,13 @@ export default async function MonEspacePage({
   if (!user) redirect("/connexion");
   const { profil, proposer } = await searchParams;
 
-  const [identities, existingCategories, pending] = await Promise.all([
+  const [identities, existingCategories, pending, owned] = await Promise.all([
     getUserIdentities(user.id),
     getCategories(),
     getPendingSubmissionsWithRelease(user.id),
+    getStudiosOwnedBy(user.id),
   ]);
+  const ownedIds = new Set(owned.map((s) => s.id));
   const categories = mergeCategories(existingCategories);
 
   if (identities.length === 0) {
@@ -61,10 +66,14 @@ export default async function MonEspacePage({
     identities.map(async (identity) => {
       const films = identity.isStudio ? await getFilmsByStudio(identity.id) : await getFilmsByArtist(identity.id);
       const kind = identity.isStudio ? "studio" : "artist";
-      const [engagement, banner, portfolioUrl] = await Promise.all([
+      // The studio's owner chooses who worked on each project.
+      const canChooseTeam = identity.isStudio && ownedIds.has(identity.id);
+      const [engagement, banner, portfolioUrl, members, credits] = await Promise.all([
         getFilmEngagement(films.map((f) => f.id)),
         getBanner(kind, identity.id),
         getPortfolioUrl(kind, identity.id),
+        canChooseTeam ? getStudioCreditMembers(identity.id) : Promise.resolve(null),
+        canChooseTeam ? getStudioProjectCredits([identity.id]) : Promise.resolve(null),
       ]);
       return {
         identity,
@@ -72,6 +81,9 @@ export default async function MonEspacePage({
         engagement: Object.fromEntries(engagement),
         banner,
         portfolioUrl,
+        team: members
+          ? { members, credits: Object.fromEntries(credits?.get(identity.id) ?? new Map<string, string[]>()) }
+          : null,
         status: Object.fromEntries(films.map((f) => [f.id, statusOf(f)])),
       };
     }),

@@ -9,6 +9,7 @@ import {
   getUserIdentities,
   setBanner,
   setPortfolioUrl,
+  setStudioProjectCredits,
   setSeriesSynopsis,
   setTrailers,
   updateArtist,
@@ -170,4 +171,13 @@ export async function updateOwnProfileAction(
     if (kind === "studio") await updateStudio(identityId, profile);
     else await updateArtist(identityId, profile);
   });
+}
+
+// The studio's owner chooses who worked on a project (null = the whole studio).
+export async function setProjectTeamAction(
+  studioId: string,
+  projectKey: string,
+  userIds: string[] | null
+): Promise<CreatorActionResult> {
+  return run((userId) => setStudioProjectCredits(studioId, projectKey, userIds, userId));
 }

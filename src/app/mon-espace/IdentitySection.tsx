@@ -10,8 +10,10 @@ import FileUpload from "@/components/FileUpload/FileUpload";
 import type { Artist, Film } from "@/data/types";
 import { RATING_OPTIONS } from "@/lib/ratings";
 import { formatEpisodeTag } from "@/lib/series";
+import type { StudioCreditMember } from "@/db/queries";
 import {
   deleteOwnFilmAction,
+  setProjectTeamAction,
   updateOwnFilmAction,
   updateOwnProfileAction,
   updateOwnSeriesAction,
@@ -71,6 +73,13 @@ const Icon = {
   plus: (
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.5">
       <path d="M12 5v14M5 12h14" />
+    </svg>
+  ),
+  team: (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" />
+      <path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.5 3.5 5.2" />
     </svg>
   ),
   external: (
@@ -223,7 +232,9 @@ function FilmRow({
   onDelete,
   onProposeVideo,
   videoPending,
+  team,
 }: {
+  team?: TeamSlot;
   film: Film;
   status: ContentStatus;
   engagement: Engagement;
@@ -246,6 +257,7 @@ function FilmRow({
           Film · {film.category} · {film.year}
           {film.durationMinutes > 0 ? ` · ${film.duration}` : ""}
         </span>
+        {team && <TeamLine team={team} />}
         {/* Under the title: the actions column only fits the icons. */}
         {isAnnouncementFiche &&
           (videoPending ? (
@@ -258,6 +270,11 @@ function FilmRow({
       </div>
       <Stats rating={film.avgRating} engagement={engagement} />
       <div className={styles.rowActions}>
+        {team && (
+          <IconButton label="Équipe du projet" onClick={team.onEdit}>
+            {Icon.team}
+          </IconButton>
+        )}
         <IconButton label="Modifier" onClick={onEdit}>
           {Icon.edit}
         </IconButton>
@@ -278,7 +295,9 @@ function SeriesRow({
   onEditEpisode,
   onDeleteEpisode,
   onAddEpisode,
+  team,
 }: {
+  team?: TeamSlot;
   title: string;
   episodes: Film[];
   status: Record<string, ContentStatus>;
@@ -309,9 +328,15 @@ function SeriesRow({
           <span className={styles.rowMeta}>
             {realEpisodes.length} épisode{realEpisodes.length > 1 ? "s" : ""} · {cover.category}
           </span>
+          {team && <TeamLine team={team} />}
         </div>
         <Stats rating={cover.avgRating} engagement={total} />
         <div className={styles.rowActions}>
+          {team && (
+            <IconButton label="Équipe de la série" onClick={team.onEdit}>
+              {Icon.team}
+            </IconButton>
+          )}
           <IconButton label="Modifier la série" onClick={onEditSeries}>
             {Icon.edit}
           </IconButton>
@@ -349,6 +374,85 @@ function SeriesRow({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ---------- Project team (studio owner) ---------- */
+
+type TeamSlot = { names: string[] | null; onEdit: () => void };
+
+// "Toute l'équipe" until the owner picks who worked on the project.
+function TeamLine({ team }: { team: TeamSlot }) {
+  const label =
+    team.names === null ? "Toute l'équipe du studio" : team.names.length ? team.names.join(", ") : "Personne";
+  return (
+    <button type="button" className={styles.teamLine} onClick={team.onEdit} title="Choisir qui a travaillé dessus">
+      {Icon.team}
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function TeamForm({
+  members,
+  initial,
+  pending,
+  error,
+  onSave,
+}: {
+  members: StudioCreditMember[];
+  // null: the whole studio (nothing chosen yet).
+  initial: string[] | null;
+  pending: boolean;
+  error: string | null;
+  onSave: (userIds: string[] | null) => void;
+}) {
+  const [checked, setChecked] = useState<Set<string>>(() => new Set(initial ?? members.map((m) => m.userId)));
+  const toggle = (id: string) =>
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  return (
+    <div className={styles.dialog}>
+      <p className={styles.dialogText}>
+        Coche les personnes qui ont travaillé sur ce projet. Il n&apos;apparaîtra que sur leur page d&apos;artiste. Il
+        reste toujours sur la page du studio.
+      </p>
+      <div className={styles.teamList}>
+        {members.map((m) => (
+          <label key={m.userId} className={styles.teamMember}>
+            <input type="checkbox" checked={checked.has(m.userId)} onChange={() => toggle(m.userId)} />
+            <span className={styles.teamAvatar}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {m.avatar ? <img src={m.avatar} alt="" /> : m.name.charAt(0).toUpperCase()}
+            </span>
+            <span className={styles.teamName}>{m.name}</span>
+            {m.isOwner && <span className={styles.teamRole}>Chef du studio</span>}
+          </label>
+        ))}
+      </div>
+      {error && <p className={styles.error}>{error}</p>}
+      <div className={styles.dialogActions}>
+        {initial !== null && (
+          <button type="button" className={styles.ghostBtn} disabled={pending} onClick={() => onSave(null)}>
+            Remettre toute l&apos;équipe
+          </button>
+        )}
+        <button
+          type="button"
+          className={styles.primaryBtn}
+          disabled={pending}
+          onClick={() =>
+            onSave(checked.size === members.length && initial === null ? null : members.map((m) => m.userId).filter((id) => checked.has(id)))
+          }
+        >
+          {pending ? "Enregistrement…" : "Enregistrer"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -539,7 +643,19 @@ export default function IdentitySection({
   const [editingFilmId, setEditingFilmId] = useState<string | null>(null);
   const [editingSeries, setEditingSeries] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
+  // Project whose team is being chosen: its key (series title or film id).
+  const [teamFor, setTeamFor] = useState<{ key: string; label: string } | null>(null);
   const action = useCreatorAction();
+  const team = data.team;
+  const nameOf = new Map((team?.members ?? []).map((m) => [m.userId, m.name]));
+  const teamSlot = (key: string, label: string): TeamSlot | undefined => {
+    if (!team) return undefined;
+    const chosen = team.credits[key];
+    return {
+      names: chosen ? chosen.map((id) => nameOf.get(id)).filter((n): n is string => !!n) : null,
+      onEdit: () => setTeamFor({ key, label }),
+    };
+  };
 
   const closeModal = (close: () => void) => () => {
     action.clear();
@@ -718,6 +834,7 @@ export default function IdentitySection({
                 onDelete={() => setDeleting({ id: row.film.id, label: `« ${row.film.title} »` })}
                 onProposeVideo={() => onPropose({ kind: "announcement", film: row.film })}
                 videoPending={pendingAnnouncementIds.includes(row.film.id)}
+                team={teamSlot(row.film.id, `« ${row.film.title} »`)}
               />
             ) : (
               <SeriesRow
@@ -732,6 +849,7 @@ export default function IdentitySection({
                   setDeleting({ id: ep.id, label: `l'épisode ${formatEpisodeTag(ep)} « ${ep.title} »` })
                 }
                 onAddEpisode={() => proposeEpisode(row.title)}
+                team={teamSlot(row.title, `la série « ${row.title} »`)}
               />
             ),
           )}
@@ -739,6 +857,30 @@ export default function IdentitySection({
       )}
 
       <ConfirmDelete target={deleting} onClose={() => setDeleting(null)} />
+
+      {team && (
+        <Modal
+          open={!!teamFor}
+          onClose={closeModal(() => setTeamFor(null))}
+          title={teamFor ? `Qui a travaillé sur ${teamFor.label} ?` : ""}
+        >
+          {teamFor && (
+            <TeamForm
+              key={teamFor.key}
+              members={team.members}
+              initial={team.credits[teamFor.key] ?? null}
+              pending={action.isPending}
+              error={action.error}
+              onSave={(userIds) =>
+                action.run(
+                  () => setProjectTeamAction(identity.id, teamFor.key, userIds),
+                  () => setTeamFor(null),
+                )
+              }
+            />
+          )}
+        </Modal>
+      )}
 
       <Modal
         open={profileOpen}

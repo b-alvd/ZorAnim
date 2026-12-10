@@ -651,6 +651,7 @@ export async function adminUpdateSeries(
     .set({ seriesTitle: input.seriesTitle, rating: input.rating, category: input.category })
     .where(eq(films.seriesTitle, oldSeriesTitle));
   await renameSeriesTrailers(oldSeriesTitle, input.seriesTitle);
+  await renameStudioProjectCredits(null, oldSeriesTitle, input.seriesTitle);
 }
 
 export async function deleteSeries(seriesTitle: string): Promise<void> {
@@ -670,6 +671,7 @@ export async function updateSeriesInfo(
     .set({ seriesTitle: input.seriesTitle, rating: input.rating, category: input.category })
     .where(and(identityCondition, eq(films.seriesTitle, oldSeriesTitle)));
   await renameSeriesTrailers(oldSeriesTitle, input.seriesTitle);
+  if (studioId) await renameStudioProjectCredits(studioId, oldSeriesTitle, input.seriesTitle);
 }
 
 export type ArtistInput = {
@@ -2992,4 +2994,145 @@ export async function getPendingSubmissionsWithRelease(userId: string): Promise<
 
 export async function deleteFilmSubmission(id: string): Promise<void> {
   await db.delete(filmSubmissions).where(eq(filmSubmissions.id, id));
+}
+
+/* ---------- Studio project credits ---------- */
+
+// Who in a studio worked on each project. A project is a film or a whole
+// series of the studio: its key is the series title, else the film id.
+// No entry for a project = the whole studio is credited.
+export function projectKeyOf(film: { id: string; seriesTitle: string | null }): string {
+  return film.seriesTitle ?? film.id;
+}
+
+const CREDITS_MIGRATION_MESSAGE =
+  "Les crédits par projet ne sont pas encore activés (migration 0047 à lancer).";
+
+// projectKey → account ids credited, for every studio given.
+export async function getStudioProjectCredits(studioIds: string[]): Promise<Map<string, Map<string, string[]>>> {
+  const result = new Map<string, Map<string, string[]>>();
+  if (studioIds.length === 0) return result;
+  try {
+    const rows = await db.all<{ studio_id: string; project_key: string; user_ids: string }>(
+      sql`SELECT studio_id, project_key, user_ids FROM studio_project_credits WHERE studio_id IN (${sql.join(
+        studioIds.map((id) => sql`${id}`),
+        sql`, `
+      )})`
+    );
+    for (const r of rows) {
+      let ids: string[] = [];
+      try {
+        const parsed = JSON.parse(r.user_ids);
+        if (Array.isArray(parsed)) ids = parsed.filter((x): x is string => typeof x === "string");
+      } catch {
+        // A broken row credits nobody rather than everybody.
+      }
+      if (!result.has(r.studio_id)) result.set(r.studio_id, new Map());
+      result.get(r.studio_id)!.set(r.project_key, ids);
+    }
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+  }
+  return result;
+}
+
+// Which studio contents count as an artist's work: those of their studios
+// where no team was chosen yet, or where the owner ticked them.
+export async function getArtistStudioCredit(artistId: string): Promise<(film: Film) => boolean> {
+  const [[artist], studioList] = await Promise.all([
+    db.select({ userId: artists.userId }).from(artists).where(eq(artists.id, artistId)),
+    getArtistStudios(artistId),
+  ]);
+  const userId = artist?.userId ?? null;
+  const studioIds = new Set(studioList.map((s) => s.id));
+  const credits = await getStudioProjectCredits([...studioIds]);
+  return (film) => {
+    if (!film.isStudioAttribution || !studioIds.has(film.artistId)) return false;
+    const chosen = credits.get(film.artistId)?.get(projectKeyOf(film));
+    return !chosen || (!!userId && chosen.includes(userId));
+  };
+}
+
+export type StudioCreditMember = { userId: string; name: string; avatar: string | null; isOwner: boolean };
+
+// Owner first, then the active members, as they can be credited.
+export async function getStudioCreditMembers(studioId: string): Promise<StudioCreditMember[]> {
+  const [studio] = await db.select({ ownerId: studios.ownerId }).from(studios).where(eq(studios.id, studioId));
+  const rows = await db
+    .select({
+      userId: users.id,
+      userName: users.name,
+      userAvatar: users.avatarUrl,
+      artistName: artists.name,
+      artistAvatar: artists.avatar,
+    })
+    .from(users)
+    .leftJoin(artists, eq(artists.userId, users.id))
+    .where(
+      or(
+        studio?.ownerId ? eq(users.id, studio.ownerId) : sql`0`,
+        sql`${users.id} IN (SELECT user_id FROM studio_members WHERE studio_id = ${studioId} AND status = 'active')`
+      )
+    );
+  const seen = new Set<string>();
+  return rows
+    .filter((r) => (seen.has(r.userId) ? false : (seen.add(r.userId), true)))
+    .map((r) => ({
+      userId: r.userId,
+      name: r.artistName ?? r.userName,
+      avatar: r.artistAvatar || r.userAvatar || null,
+      isOwner: r.userId === studio?.ownerId,
+    }))
+    .sort((a, b) => Number(b.isOwner) - Number(a.isOwner) || a.name.localeCompare(b.name, "fr"));
+}
+
+// Only the studio's owner chooses. userIds = null gives the project back to
+// the whole studio.
+export async function setStudioProjectCredits(
+  studioId: string,
+  projectKey: string,
+  userIds: string[] | null,
+  requesterUserId: string
+): Promise<void> {
+  const [studio] = await db.select({ ownerId: studios.ownerId }).from(studios).where(eq(studios.id, studioId));
+  if (!studio) throw new Error("Studio introuvable.");
+  if (studio.ownerId !== requesterUserId) throw new Error("Seul le chef du studio peut choisir l'équipe d'un projet.");
+
+  const [project] = await db
+    .select({ id: films.id })
+    .from(films)
+    .where(and(eq(films.studioId, studioId), or(eq(films.id, projectKey), eq(films.seriesTitle, projectKey))))
+    .limit(1);
+  if (!project) throw new Error("Projet introuvable dans ce studio.");
+
+  try {
+    if (userIds === null) {
+      await db.run(sql`DELETE FROM studio_project_credits WHERE studio_id = ${studioId} AND project_key = ${projectKey}`);
+      return;
+    }
+    const allowed = new Set((await getStudioCreditMembers(studioId)).map((m) => m.userId));
+    const ids = [...new Set(userIds)].filter((id) => allowed.has(id));
+    await db.run(sql`
+      INSERT INTO studio_project_credits (studio_id, project_key, user_ids, updated_at)
+      VALUES (${studioId}, ${projectKey}, ${JSON.stringify(ids)}, current_timestamp)
+      ON CONFLICT (studio_id, project_key) DO UPDATE SET user_ids = excluded.user_ids, updated_at = excluded.updated_at
+    `);
+  } catch (e) {
+    if (isMissingTable(e)) throw new Error(CREDITS_MIGRATION_MESSAGE);
+    throw e;
+  }
+}
+
+// A renamed series keeps its team (studioId null: whichever studio has it).
+async function renameStudioProjectCredits(studioId: string | null, oldKey: string, newKey: string): Promise<void> {
+  if (oldKey === newKey) return;
+  try {
+    await db.run(
+      studioId
+        ? sql`UPDATE studio_project_credits SET project_key = ${newKey} WHERE studio_id = ${studioId} AND project_key = ${oldKey}`
+        : sql`UPDATE studio_project_credits SET project_key = ${newKey} WHERE project_key = ${oldKey}`
+    );
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+  }
 }

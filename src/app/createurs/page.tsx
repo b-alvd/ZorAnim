@@ -1,7 +1,7 @@
 import { pageSeo } from "@/lib/seo";
 import Link from "next/link";
 import ArtistCard from "@/components/ArtistCard/ArtistCard";
-import { getArtists, getArtistStudios, getFilms, getStudios } from "@/db/queries";
+import { getArtists, getArtistStudioCredit, getFilms, getStudios } from "@/db/queries";
 import { countFilmsAndSeries, splitComingSoon } from "@/lib/series";
 import styles from "./createurs.module.css";
 
@@ -16,11 +16,12 @@ export default async function CreateursPage({ searchParams }: { searchParams: Pr
   const artists = allArtists.filter((a) => !a.isStudio);
   const films = splitComingSoon(allFilms).released;
 
-  // An artist is credited with their own work and their studios' work.
+  // An artist is credited with their own work and the studio projects they
+  // worked on.
   const artistCounts = await Promise.all(
     artists.map(async (a) => {
-      const studioIds = new Set((await getArtistStudios(a.id)).map((s) => s.id));
-      return countFilmsAndSeries(films.filter((f) => f.artistId === a.id || studioIds.has(f.artistId)));
+      const isCredited = await getArtistStudioCredit(a.id);
+      return countFilmsAndSeries(films.filter((f) => (f.artistId === a.id && !f.isStudioAttribution) || isCredited(f)));
     })
   );
   const studioCounts = studios.map((s) => countFilmsAndSeries(films.filter((f) => f.artistId === s.id)));
