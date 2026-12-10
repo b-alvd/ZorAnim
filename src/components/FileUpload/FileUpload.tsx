@@ -153,7 +153,7 @@ export default function FileUpload({
     setFileMeta({ name: file.name, size: file.size });
 
     try {
-      const signRes = await fetch("/api/upload", { method: "POST" });
+      const signRes = await fetch(`/api/upload${kind === "video" ? "?kind=video" : ""}`, { method: "POST" });
       const signed = await signRes.json();
       if (!signRes.ok) {
         setStatus("error");
@@ -167,6 +167,7 @@ export default function FileUpload({
       formData.append("timestamp", String(signed.timestamp));
       formData.append("signature", signed.signature);
       formData.append("folder", signed.folder);
+      for (const [k, v] of Object.entries((signed.extra ?? {}) as Record<string, string>)) formData.append(k, v);
 
       const uploadData = await uploadWithProgress(signed.uploadUrl, formData, setProgress);
       if (!uploadData.secure_url) {

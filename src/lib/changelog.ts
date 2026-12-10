@@ -7,6 +7,13 @@ export type ChangelogEntry = {
 // Newest first. Keep entries short and user-facing, not commit-by-commit.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.0",
+    date: "10 décembre 2026",
+    changes: [
+      "Lecture en qualité adaptative : la qualité de la vidéo s'ajuste à ta connexion pendant la lecture, pour démarrer plus vite et éviter les coupures, surtout sur mobile.",
+    ],
+  },
+  {
     version: "1.2.0",
     date: "10 décembre 2026",
     changes: [

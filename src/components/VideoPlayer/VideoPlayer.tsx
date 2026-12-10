@@ -9,6 +9,7 @@ import { episodeName, formatEpisodeTag } from "@/lib/series";
 import { isFinished, MIN_RESUME_SECONDS } from "@/lib/watch-progress";
 import { markProgressChanged } from "@/components/RefreshOnReturn/RefreshOnReturn";
 import { useViewCounter } from "@/lib/useViewCounter";
+import { useAdaptiveVideo } from "@/lib/adaptiveVideo";
 import styles from "./VideoPlayer.module.css";
 
 const DEFAULT_VOLUME = 0.5;
@@ -51,6 +52,8 @@ export default function VideoPlayer({
 }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Adaptive stream when the host offers one, else the file itself.
+  const source = useAdaptiveVideo(videoRef, film.videoUrl);
   const containerRef = useRef<HTMLDivElement>(null);
   useViewCounter(videoRef, film.id, countView);
 
@@ -199,9 +202,12 @@ export default function VideoPlayer({
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
+  // Once a source is attached: playing before would be cancelled by it.
+  const startedRef = useRef(false);
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !source.ready || startedRef.current) return;
+    startedRef.current = true;
     video.volume = DEFAULT_VOLUME;
     if (!autoplay) return;
     video.play().catch(() => {
@@ -212,7 +218,7 @@ export default function VideoPlayer({
       video.play().catch(() => {});
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [source.ready]);
 
   const enableSound = () => {
     const video = videoRef.current;
@@ -320,7 +326,7 @@ export default function VideoPlayer({
     >
       <video
         ref={videoRef}
-        src={film.videoUrl}
+        src={source.src}
         poster={film.poster}
         className={styles.video}
         onClick={togglePlay}
