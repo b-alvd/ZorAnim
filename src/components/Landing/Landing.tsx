@@ -61,6 +61,7 @@ export default function Landing({
   allFilms,
   premiereAsHero = false,
   recent,
+  recentRow,
   comingSoon,
   topRated,
   creators,
@@ -70,6 +71,8 @@ export default function Landing({
   // An avant-première with a banner opens the page, above the welcome.
   premiereAsHero?: boolean;
   recent: CollapsedFilm[];
+  // Only what was added in the last days (see addedWithin).
+  recentRow: CollapsedFilm[];
   comingSoon: CollapsedFilm[];
   topRated: CollapsedFilm[];
   creators: { creator: Artist; count: number }[];
@@ -130,7 +133,7 @@ export default function Landing({
           <PatchNoteBubble title={patchNote.patchNoteTitle} message={patchNote.patchNoteMessage} />
         )}
 
-        <Row title="Ajoutés récemment" films={recent} href="/nouveautes" />
+        <Row title="Ajoutés récemment" films={recentRow} href="/nouveautes" />
         <Row title="Bientôt sur ZorAnim" films={comingSoon} comingSoon href="/nouveautes" />
         <Row title="Les mieux notés" subtitle="Par la communauté" films={topRated} />
 

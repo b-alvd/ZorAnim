@@ -35,6 +35,14 @@ export function describeNew(f: RecentFilm): string {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// How long something stays in "Ajoutés récemment" (a new episode brings its
+// series back in).
+export const RECENT_DAYS = 30;
+
+export function addedWithin(films: RecentFilm[], days = RECENT_DAYS, now = Date.now()): RecentFilm[] {
+  return films.filter((f) => f.addedAt && now - new Date(f.addedAt).getTime() <= days * DAY_MS);
+}
+
 export function formatAgo(iso: string, now: number): string {
   const days = Math.floor((now - new Date(iso).getTime()) / DAY_MS);
   if (days <= 0) return "Aujourd'hui";

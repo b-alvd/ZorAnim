@@ -20,7 +20,7 @@ import {
 import type { Artist, Film } from "@/data/types";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { collapseSeries, splitComingSoon, type CollapsedFilm } from "@/lib/series";
-import { sortByAdded } from "@/lib/recent";
+import { addedWithin, sortByAdded } from "@/lib/recent";
 import { pickFeaturedPremiere } from "@/lib/premiere";
 import { getContinueItems, getSeriesProgress, type ContinueItem, type SeriesProgress } from "@/lib/progress";
 import { MIN_RESUME_SECONDS } from "@/lib/watch-progress";
@@ -92,6 +92,7 @@ export default async function Home() {
         allFilms={allFilms}
         premiereAsHero={hasPremiereHero(allFilms)}
         recent={sortByAdded(collapsed, films, dates).slice(0, ROW_SIZE)}
+        recentRow={addedWithin(sortByAdded(collapsed, films, dates)).slice(0, ROW_SIZE)}
         comingSoon={collapseSeries(comingSoonFilms)}
         topRated={topRatedOf(collapsed)}
         creators={creatorsOf(collapsed, [...artists, ...studios])}
@@ -155,7 +156,7 @@ export default async function Home() {
 
         <Row
           title="Ajoutés récemment"
-          films={recent.slice(0, ROW_SIZE)}
+          films={addedWithin(recent).slice(0, ROW_SIZE)}
           favoriteIds={favoriteIdsArr}
           watchedIds={watchedIds}
           href="/nouveautes"
