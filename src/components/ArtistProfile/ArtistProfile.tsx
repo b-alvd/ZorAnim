@@ -66,7 +66,10 @@ export default async function ArtistProfile({
   joinButton,
   banner = null,
   portfolioUrl = null,
+  followButton,
 }: {
+  // "Suivre" (hidden on one's own page).
+  followButton?: React.ReactNode;
   artist: Artist;
   artistFilms: Film[];
   favoriteIds: Set<string>;
@@ -154,13 +157,18 @@ export default async function ArtistProfile({
             <span className={styles.kind}>{artist.pinnedLabel || (artist.isStudio ? "Studio" : "Artiste")}</span>
             <h1 className={styles.name}>{artist.name}</h1>
             {artist.bio && <p className={styles.bio}>{artist.bio}</p>}
-            {portfolioUrl && (
-              <a href={portfolioUrl} target="_blank" rel="noopener noreferrer nofollow" className={styles.portfolio}>
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                  <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
-                </svg>
-                Portfolio
-              </a>
+            {(followButton || portfolioUrl) && (
+              <div className={styles.heroActions}>
+                {followButton}
+                {portfolioUrl && (
+                  <a href={portfolioUrl} target="_blank" rel="noopener noreferrer nofollow" className={styles.portfolio}>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                      <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                    </svg>
+                    Portfolio
+                  </a>
+                )}
+              </div>
             )}
             {joinButton && <div className={styles.join}>{joinButton}</div>}
           </div>

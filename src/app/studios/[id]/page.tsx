@@ -2,6 +2,7 @@ import { SITE, fullTitle, seo, shortDescription } from "@/lib/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ArtistProfile from "@/components/ArtistProfile/ArtistProfile";
+import FollowButton from "@/components/FollowButton/FollowButton";
 import RequestToJoinButton from "@/components/RequestToJoinButton/RequestToJoinButton";
 import {
   getBanner,
@@ -9,6 +10,7 @@ import {
   getArtistByUserId,
   getFavoriteFilmIds,
   getFilmsByStudio,
+  getFollowState,
   getStudio,
   getStudioMembershipStatus,
   getStudios,
@@ -53,6 +55,8 @@ export default async function StudioPage({ params }: { params: Promise<{ id: str
     user ? getArtistByUserId(user.id) : Promise.resolve(undefined),
     user ? getStudioMembershipStatus(studio.id, user.id) : Promise.resolve(null),
   ]);
+  // Its own team can follow it too, to hear about what teammates publish.
+  const follow = await getFollowState(user?.id ?? null, "studio", studio.id);
 
   return (
     <ArtistProfile
@@ -62,6 +66,15 @@ export default async function StudioPage({ params }: { params: Promise<{ id: str
       artistFilms={studioFilms}
       favoriteIds={favoriteIds}
       watchedIds={watchedIds}
+      followButton={
+        <FollowButton
+          kind="studio"
+          targetId={studio.id}
+          initialFollowing={follow.following}
+          initialCount={follow.count}
+          isLoggedIn={!!user}
+        />
+      }
       joinButton={
         <RequestToJoinButton
           studioId={studio.id}

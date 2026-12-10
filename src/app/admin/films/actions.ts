@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth/require-admin";
 import {
   adminUpdateSeries,
   createFilm,
+  notifyFollowersOfContent,
   deleteFilm,
   deleteSeries,
   launchPremiere,
@@ -81,6 +82,7 @@ export async function createFilmAction(formData: FormData) {
   const id = await createFilm(readFilmInput(formData));
   const trailers = readTrailers(formData);
   if (trailers?.length) await setTrailers({ filmId: id }, trailers);
+  await notifyFollowersOfContent(id).catch((e) => console.error("notifyFollowersOfContent:", e));
   revalidatePath("/admin/films");
 }
 
@@ -199,8 +201,10 @@ export async function createSeriesAction(input: {
   if (!seriesTitle) throw new Error("Le titre de la série est requis.");
   if (input.episodes.length === 0 && !input.announcement) throw new Error("Ajoute au moins un épisode.");
 
+  // New content, for the creator's followers (one notification per series).
+  const createdIds: string[] = [];
   if (input.episodes.length === 0 && input.announcement) {
-    await createFilm({
+    createdIds.push(await createFilm({
       title: seriesTitle,
       synopsis: input.synopsis ?? "",
       year: input.announcement.year,
@@ -216,11 +220,11 @@ export async function createSeriesAction(input: {
       seasonNumber: null,
       episodeNumber: null,
       episodeKind: "announcement",
-    });
+    }));
   }
 
   for (const episode of input.episodes) {
-    await createFilm({
+    createdIds.push(await createFilm({
       title: episode.title,
       synopsis: episode.synopsis,
       year: episode.year,
@@ -243,9 +247,10 @@ export async function createSeriesAction(input: {
       premiereAdDurationSeconds: episode.premiereAdDurationSeconds ?? null,
       releaseAt: episode.releaseAt ?? null,
       videoDurationSeconds: episode.videoDurationSeconds ?? null,
-    });
+    }));
   }
   if (input.trailers?.length) await setTrailers({ seriesTitle }, input.trailers);
   if (input.synopsis?.trim()) await setSeriesSynopsis(seriesTitle, input.synopsis);
+  if (createdIds[0]) await notifyFollowersOfContent(createdIds[0]).catch((e) => console.error("notifyFollowersOfContent:", e));
   revalidatePath("/admin/films");
 }

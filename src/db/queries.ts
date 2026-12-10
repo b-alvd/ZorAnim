@@ -1184,6 +1184,10 @@ export async function acceptFilmSubmission(id: string, identity?: { id: string; 
       "/mon-espace"
     );
   }
+  // A notification failure must not undo the acceptance.
+  await notifyFollowersOfContent(filmId, submission.userId ? [submission.userId] : []).catch((e) =>
+    console.error("notifyFollowersOfContent:", e)
+  );
 }
 
 export async function refuseFilmSubmission(id: string): Promise<void> {
@@ -3176,4 +3180,123 @@ async function renameStudioProjectCredits(studioId: string | null, oldKey: strin
   } catch (e) {
     if (!isMissingTable(e)) throw e;
   }
+}
+
+/* ---------- Following artists and studios (migration 0049) ---------- */
+
+export type FollowKind = "artist" | "studio";
+
+const FOLLOWS_MIGRATION_MESSAGE = "Le suivi des créateurs n'est pas encore activé (migration 0049 à lancer).";
+
+// Whether this user follows the creator, and how many people do.
+export async function getFollowState(
+  userId: string | null,
+  kind: FollowKind,
+  targetId: string
+): Promise<{ following: boolean; count: number }> {
+  try {
+    const [counts, mine] = await Promise.all([
+      db.all<{ n: number }>(sql`SELECT count(*) AS n FROM follows WHERE kind = ${kind} AND target_id = ${targetId}`),
+      userId
+        ? db.all<{ n: number }>(
+            sql`SELECT count(*) AS n FROM follows WHERE user_id = ${userId} AND kind = ${kind} AND target_id = ${targetId}`
+          )
+        : Promise.resolve([{ n: 0 }]),
+    ]);
+    return { following: (mine[0]?.n ?? 0) > 0, count: counts[0]?.n ?? 0 };
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+    return { following: false, count: 0 };
+  }
+}
+
+export async function setFollow(userId: string, kind: FollowKind, targetId: string, follow: boolean): Promise<void> {
+  const exists =
+    kind === "artist"
+      ? (await db.select({ id: artists.id }).from(artists).where(eq(artists.id, targetId))).length > 0
+      : (await db.select({ id: studios.id }).from(studios).where(eq(studios.id, targetId))).length > 0;
+  if (!exists) throw new Error(kind === "artist" ? "Artiste introuvable." : "Studio introuvable.");
+  try {
+    if (follow) {
+      await db.run(
+        sql`INSERT INTO follows (user_id, kind, target_id) VALUES (${userId}, ${kind}, ${targetId}) ON CONFLICT DO NOTHING`
+      );
+    } else {
+      await db.run(sql`DELETE FROM follows WHERE user_id = ${userId} AND kind = ${kind} AND target_id = ${targetId}`);
+    }
+  } catch (e) {
+    if (isMissingTable(e)) throw new Error(FOLLOWS_MIGRATION_MESSAGE);
+    throw e;
+  }
+}
+
+async function getFollowerIds(kind: FollowKind, targetId: string): Promise<string[]> {
+  try {
+    const rows = await db.all<{ user_id: string }>(
+      sql`SELECT user_id FROM follows WHERE kind = ${kind} AND target_id = ${targetId}`
+    );
+    return rows.map((r) => r.user_id);
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+    return [];
+  }
+}
+
+function formatFollowDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
+}
+
+// Tells the creator's followers about new content (once it is accepted or
+// added by the team), except whoever sent it (`excludeUserIds`): members
+// following their own studio hear about what their teammates publish.
+// Several episodes of one series arriving together give
+// a single notification per follower: a follower who still has an unread one
+// for that series from the last 12 hours gets nothing more.
+export async function notifyFollowersOfContent(filmId: string, excludeUserIds: string[] = []): Promise<void> {
+  const film = await getFilm(filmId);
+  if (!film) return;
+  const kind: FollowKind = film.isStudioAttribution ? "studio" : "artist";
+  const followers = await getFollowerIds(kind, film.artistId);
+  const excluded = new Set(excludeUserIds);
+  let recipients = followers.filter((id) => !excluded.has(id));
+  if (recipients.length === 0) return;
+
+  const who = film.artistName;
+  const series = film.seriesTitle;
+  const isAnnouncement = film.episodeKind === "announcement";
+  const comingAt = !isAnnouncement && !isReleased(film) ? (film.premiereAt ?? film.releaseAt) : null;
+  const name = series && !isAnnouncement ? `${formatEpisodeTag(film)} · ${film.title}` : (series ?? film.title);
+
+  let message: string;
+  if (isAnnouncement) message = `${who} annonce « ${series ?? film.title} » : bientôt sur ZorAnim.`;
+  else if (series)
+    message = comingAt
+      ? `${who} a programmé un nouvel épisode de « ${series} » (${name}), le ${formatFollowDate(comingAt)}.`
+      : `${who} a publié un nouvel épisode de « ${series} » : ${name}.`;
+  else
+    message = comingAt
+      ? `${who} a programmé « ${film.title} », le ${formatFollowDate(comingAt)}.`
+      : `${who} a publié « ${film.title} ».`;
+  // An announcement has no video: its creator's page shows it.
+  const link = isAnnouncement
+    ? kind === "studio"
+      ? `/studios/${film.artistId}`
+      : `/artistes/${film.artistId}`
+    : `/watch/${film.id}`;
+
+  if (series) {
+    const recent = await db.all<{ user_id: string }>(sql`
+      SELECT DISTINCT user_id FROM notifications
+      WHERE type = 'followed_content' AND read = 0
+        AND created_at > datetime('now', '-12 hours')
+        AND message LIKE ${`%« ${series} »%`}
+    `);
+    const skip = new Set(recent.map((r) => r.user_id));
+    recipients = recipients.filter((id) => !skip.has(id));
+    if (recipients.length === 0) return;
+  }
+
+  await db
+    .insert(notifications)
+    .values(recipients.map((userId) => ({ id: randomUUID(), userId, type: "followed_content", message, link })));
 }

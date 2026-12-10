@@ -1,0 +1,70 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 36px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent, #e50914);
+  background: var(--accent, #e50914);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.button:hover {
+  background: #f6121d;
+  border-color: #f6121d;
+}
+
+.button:disabled {
+  cursor: default;
+}
+
+/* Already followed: quiet, and offers to stop on hover. */
+.following {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(6px);
+}
+
+.following:hover {
+  border-color: rgba(255, 26, 37, 0.5);
+  background: rgba(229, 9, 20, 0.12);
+}
+
+.unfollow {
+  display: none;
+}
+
+.following:hover .label,
+.following:hover svg {
+  display: none;
+}
+
+.following:hover .unfollow {
+  display: inline;
+  color: var(--accent-bright, #ff1a25);
+}
+
+.count {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #bdbdbd;
+}
+
+.error {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+  color: var(--accent-bright, #ff1a25);
+}

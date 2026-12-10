@@ -2,6 +2,7 @@ import { SITE, fullTitle, seo, shortDescription } from "@/lib/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ArtistProfile from "@/components/ArtistProfile/ArtistProfile";
+import FollowButton from "@/components/FollowButton/FollowButton";
 import {
   getBanner,
   getPortfolioUrl,
@@ -12,6 +13,8 @@ import {
   getFavoriteFilmIds,
   getFilmsByArtist,
   getFilmsByStudio,
+  getFollowState,
+  getArtistByUserId,
   getWatchedFilmIds,
 } from "@/db/queries";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -53,6 +56,11 @@ export default async function ArtistPage({ params }: { params: Promise<{ id: str
     getArtistStudios(artist.id),
     getArtistStudioCredit(artist.id),
   ]);
+  const [follow, ownArtist] = await Promise.all([
+    getFollowState(user?.id ?? null, "artist", artist.id),
+    user ? getArtistByUserId(user.id) : Promise.resolve(undefined),
+  ]);
+  const isOwnPage = ownArtist?.id === artist.id;
 
   // Studio projects only where the studio's owner credited this artist (or
   // hasn't chosen a team yet).
@@ -68,6 +76,17 @@ export default async function ArtistPage({ params }: { params: Promise<{ id: str
       favoriteIds={favoriteIds}
       watchedIds={watchedIds}
       studios={artistStudios}
+      followButton={
+        isOwnPage ? undefined : (
+          <FollowButton
+            kind="artist"
+            targetId={artist.id}
+            initialFollowing={follow.following}
+            initialCount={follow.count}
+            isLoggedIn={!!user}
+          />
+        )
+      }
     />
   );
 }

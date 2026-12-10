@@ -9,6 +9,7 @@ import {
   deleteComment,
   getFilmComments,
   getFilmCreatorUserIds,
+  getFollowState,
   getNotifications,
   getSeriesEpisodes,
   getUnreadNotificationCount,
@@ -19,8 +20,10 @@ import {
   markAllNotificationsRead,
   toggleCommentReaction,
   toggleFavorite,
+  setFollow,
   upsertRating,
   type Comment,
+  type FollowKind,
   type Notification,
 } from "@/db/queries";
 import type { Film } from "@/data/types";
@@ -161,4 +164,23 @@ export async function markAllNotificationsReadAction(): Promise<void> {
   const user = await getCurrentUser();
   if (!user) return;
   await markAllNotificationsRead(user.id);
+}
+
+// Follows or unfollows an artist or a studio; returns the new state.
+export async function followCreatorAction(
+  kind: FollowKind,
+  targetId: string,
+  follow: boolean
+): Promise<{ following: boolean; count: number } | { error: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Connecte-toi pour suivre un créateur." };
+  if (kind !== "artist" && kind !== "studio") return { error: "Requête invalide." };
+  if (isRateLimited(`follow:${user.id}`, 30, 60 * 1000)) return { error: "Trop d'actions, réessaie dans un instant." };
+  try {
+    await setFollow(user.id, kind, targetId, follow);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Une erreur est survenue." };
+  }
+  revalidatePath(kind === "artist" ? `/artistes/${targetId}` : `/studios/${targetId}`);
+  return getFollowState(user.id, kind, targetId);
 }
