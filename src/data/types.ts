@@ -4,6 +4,8 @@ export type Artist = {
   bio: string;
   avatar: string;
   isStudio: boolean;
+  // Pinned studio: shown first, with this badge (e.g. "Studio fondateur").
+  pinnedLabel?: string | null;
 };
 
 export type Trailer = { id: string; title: string; videoUrl: string; views: number };

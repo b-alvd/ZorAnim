@@ -15,7 +15,7 @@ export default function ArtistCard({
 }) {
   const hasContent = filmCount + seriesCount > 0;
   return (
-    <Link href={artist.isStudio ? `/studios/${artist.id}` : `/artistes/${artist.id}`} className={styles.card}>
+    <Link href={artist.isStudio ? `/studios/${artist.id}` : `/artistes/${artist.id}`} className={`${styles.card} ${artist.pinnedLabel ? styles.cardPinned : ""}`}>
       <div className={styles.avatarWrap}>
         {artist.avatar ? (
           <Image src={artist.avatar} alt={artist.name} fill sizes="140px" unoptimized className={styles.avatarImg} />
@@ -24,6 +24,7 @@ export default function ArtistCard({
         )}
       </div>
       <p className={styles.name}>{artist.name}</p>
+      {artist.pinnedLabel && <span className={styles.pinned}>{artist.pinnedLabel}</span>}
       {artist.bio && <p className={styles.bio}>{artist.bio}</p>}
       <p className={styles.count}>
         {hasContent ? formatCatalogCountLabel(filmCount, seriesCount) : "Pas encore de contenu"}

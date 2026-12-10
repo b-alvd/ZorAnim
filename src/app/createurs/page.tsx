@@ -26,6 +26,7 @@ export default async function CreateursPage({ searchParams }: { searchParams: Pr
     .map((creator, i) => ({ creator, counts: (showStudios ? studioCounts : artistCounts)[i] }))
     .sort(
       (a, b) =>
+        Number(!!b.creator.pinnedLabel) - Number(!!a.creator.pinnedLabel) ||
         b.counts.filmCount + b.counts.seriesCount - (a.counts.filmCount + a.counts.seriesCount) ||
         a.creator.name.localeCompare(b.creator.name, "fr")
     );

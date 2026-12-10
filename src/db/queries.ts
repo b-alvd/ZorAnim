@@ -463,15 +463,37 @@ export async function getArtist(id: string): Promise<Artist | undefined> {
   return { id: row.id, name: row.name, bio: row.bio, avatar: row.avatar, isStudio: false };
 }
 
+// Pinned studios (e.g. the founding studio) come first in lists, with a badge.
+// The column comes with migration 0046: until then nothing is pinned.
+async function getStudioPins(): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  try {
+    const rows = await db.all<{ id: string; label: string | null }>(
+      sql`SELECT id, pinned_label AS label FROM studios WHERE pinned_label IS NOT NULL AND trim(pinned_label) <> ''`
+    );
+    for (const r of rows) if (r.label) map.set(r.id, r.label.trim());
+  } catch (e) {
+    if (!isMissingColumn(e)) throw e;
+  }
+  return map;
+}
+
 export async function getStudios(): Promise<Artist[]> {
-  const rows = await db.select().from(studios);
-  return rows.map((s) => ({ id: s.id, name: s.name, bio: s.bio, avatar: s.avatar, isStudio: true }));
+  const [rows, pins] = await Promise.all([db.select().from(studios), getStudioPins()]);
+  return rows.map((s) => ({
+    id: s.id,
+    name: s.name,
+    bio: s.bio,
+    avatar: s.avatar,
+    isStudio: true,
+    pinnedLabel: pins.get(s.id) ?? null,
+  }));
 }
 
 export async function getStudio(id: string): Promise<Artist | undefined> {
-  const [row] = await db.select().from(studios).where(eq(studios.id, id));
+  const [[row], pins] = await Promise.all([db.select().from(studios).where(eq(studios.id, id)), getStudioPins()]);
   if (!row) return undefined;
-  return { id: row.id, name: row.name, bio: row.bio, avatar: row.avatar, isStudio: true };
+  return { id: row.id, name: row.name, bio: row.bio, avatar: row.avatar, isStudio: true, pinnedLabel: pins.get(row.id) ?? null };
 }
 
 export type FilmInput = {

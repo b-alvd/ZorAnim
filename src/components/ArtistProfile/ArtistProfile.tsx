@@ -151,7 +151,7 @@ export default async function ArtistProfile({
             )}
           </div>
           <div className={styles.identity}>
-            <span className={styles.kind}>{artist.isStudio ? "Studio" : "Artiste"}</span>
+            <span className={styles.kind}>{artist.pinnedLabel || (artist.isStudio ? "Studio" : "Artiste")}</span>
             <h1 className={styles.name}>{artist.name}</h1>
             {artist.bio && <p className={styles.bio}>{artist.bio}</p>}
             {portfolioUrl && (

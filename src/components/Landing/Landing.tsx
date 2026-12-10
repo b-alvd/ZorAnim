@@ -142,7 +142,7 @@ export default function Landing({
               <CreatorChip
                 key={creator.id}
                 creator={creator}
-                subtitle={`${creator.isStudio ? "Studio" : "Artiste"} · ${count} contenu${count > 1 ? "s" : ""}`}
+                subtitle={`${creator.pinnedLabel || (creator.isStudio ? "Studio" : "Artiste")} · ${count} contenu${count > 1 ? "s" : ""}`}
               />
             ))}
           </Shelf>

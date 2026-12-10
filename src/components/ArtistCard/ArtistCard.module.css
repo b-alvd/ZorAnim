@@ -65,3 +65,23 @@
   font-weight: 600;
   color: #bdbdbd;
 }
+
+/* Pinned studio (e.g. the founding studio): first in lists, with a badge. */
+.cardPinned {
+  border-color: rgba(229, 9, 20, 0.45);
+}
+
+.cardPinned:hover {
+  border-color: rgba(229, 9, 20, 0.75);
+}
+
+.pinned {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(229, 9, 20, 0.15);
+  color: #ff6b73;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}

@@ -63,7 +63,7 @@ function creatorsOf(collapsed: CollapsedFilm[], all: Artist[]) {
   return all
     .map((c) => ({ creator: c, count: contentCount(c.id) }))
     .filter((c) => c.count > 0)
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) => Number(!!b.creator.pinnedLabel) - Number(!!a.creator.pinnedLabel) || b.count - a.count);
 }
 
 // "Lecture" of a hero slide follows "Reprendre" when the content is in it.
@@ -186,7 +186,7 @@ export default async function Home() {
               <CreatorChip
                 key={creator.id}
                 creator={creator}
-                subtitle={`${creator.isStudio ? "Studio" : "Artiste"} · ${count} contenu${count > 1 ? "s" : ""}`}
+                subtitle={`${creator.pinnedLabel || (creator.isStudio ? "Studio" : "Artiste")} · ${count} contenu${count > 1 ? "s" : ""}`}
               />
             ))}
           </Shelf>
