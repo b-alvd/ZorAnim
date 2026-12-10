@@ -47,7 +47,7 @@
 .removeBtn {
   background: none;
   border: none;
-  color: #ff8087;
+  color: var(--accent-bright);
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
@@ -303,7 +303,7 @@
 
 .kindTagSeries {
   background: rgba(229, 9, 20, 0.14);
-  color: #ff8087;
+  color: var(--accent-bright);
 }
 
 .creator {
@@ -351,7 +351,7 @@
 
 .statusLive {
   background: rgba(229, 9, 20, 0.18);
-  color: #ff8087;
+  color: var(--accent-bright);
 }
 
 .liveDot {
@@ -445,7 +445,7 @@
   border-style: solid;
   border-color: rgba(229, 9, 20, 0.5);
   background: rgba(229, 9, 20, 0.15);
-  color: #ff8087;
+  color: var(--accent-bright);
 }
 
 .empty {
@@ -472,7 +472,7 @@
 }
 
 .formError {
-  color: #ff8087;
+  color: var(--accent-bright);
   font-size: 0.85rem;
 }
 

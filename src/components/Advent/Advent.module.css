@@ -31,7 +31,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: #ff7a80;
+  color: var(--accent-bright);
 }
 
 .title {
@@ -53,7 +53,7 @@
   padding: 0.5rem 1rem;
   border-radius: 999px;
   background: rgba(229, 9, 20, 0.14);
-  color: #ff9aa0;
+  color: var(--accent-bright);
   font-size: 0.88rem;
   font-weight: 700;
 }
@@ -454,7 +454,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #ff7a80;
+  color: var(--accent-bright);
 }
 
 .bannerTitle {
@@ -607,7 +607,7 @@
   margin: -0.4rem 0 1rem;
   font-size: 0.95rem;
   font-weight: 700;
-  color: #ff9aa0;
+  color: var(--accent-bright);
 }
 
 .revealPoster {

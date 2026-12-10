@@ -9,9 +9,6 @@ import type { Comment } from "@/db/queries";
 import {
   addCommentAction,
   deleteCommentAction,
-  getFilmSocialDataAction,
-  getSeriesEpisodesAction,
-  getWatchedEpisodeIdsAction,
   rateFilmAction,
   toggleCommentReactionAction,
   toggleFavoriteAction,
@@ -21,6 +18,7 @@ import Dropdown from "@/components/Dropdown/Dropdown";
 import { formatEpisodeLabel, formatEpisodeTag, isReleased } from "@/lib/series";
 import { getPremiereUnlockAt } from "@/lib/premiere";
 import CommentItem from "./CommentItem";
+import { clearFilmSheets, forgetFilmSheet, loadFilmSheet } from "./sheetCache";
 import styles from "./FilmModal.module.css";
 
 const ANIM_MS = 250;
@@ -64,6 +62,8 @@ export default function FilmModal({
   const [isRating, startRating] = useTransition();
   const [isCommenting, startCommenting] = useTransition();
   const [episodes, setEpisodes] = useState<Film[]>([]);
+  // Until the series' episodes arrive, placeholders hold their place.
+  const [episodesLoaded, setEpisodesLoaded] = useState(!film.seriesTitle);
   const [watchedEpisodeIds, setWatchedEpisodeIds] = useState<Set<string>>(new Set());
   const [selectedSeason, setSelectedSeason] = useState<string>(seasonOptionFor(film));
 
@@ -72,26 +72,34 @@ export default function FilmModal({
     return () => cancelAnimationFrame(id);
   }, []);
 
+  // One call for the sheet (comments, rating, favourite) and, for the film
+  // the sheet was opened on, the series' episodes. Often already loaded by
+  // hovering the card.
   useEffect(() => {
-    getFilmSocialDataAction(activeFilm.id).then((data) => {
-      setComments(data.comments);
-      setUserRating(data.userRating);
-      setCurrentUserId(data.currentUserId);
-      setCanModerate(data.canModerate);
-      setCreatorUserIds(data.creatorUserIds);
-      setFavorite(data.isFavorite);
-    });
-  }, [activeFilm.id]);
-
-  useEffect(() => {
-    if (!film.seriesTitle) {
-      setEpisodes([]);
-      setWatchedEpisodeIds(new Set());
-      return;
-    }
-    getSeriesEpisodesAction(film.seriesTitle).then(setEpisodes);
-    getWatchedEpisodeIdsAction(film.seriesTitle).then((ids) => setWatchedEpisodeIds(new Set(ids)));
-  }, [film.seriesTitle]);
+    let cancelled = false;
+    const isRoot = activeFilm.id === film.id;
+    loadFilmSheet(activeFilm.id, isRoot ? film.seriesTitle : null)
+      .then((data) => {
+        if (cancelled) return;
+        setComments(data.comments);
+        setUserRating(data.userRating);
+        setCurrentUserId(data.currentUserId);
+        setCanModerate(data.canModerate);
+        setCreatorUserIds(data.creatorUserIds);
+        setFavorite(data.isFavorite);
+        if (data.episodes) {
+          setEpisodes(data.episodes);
+          setWatchedEpisodeIds(new Set(data.watchedEpisodeIds));
+          setEpisodesLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setEpisodesLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeFilm.id, film.id, film.seriesTitle]);
 
   const requestClose = () => {
     setShown(false);
@@ -114,12 +122,14 @@ export default function FilmModal({
   const handleToggleFavorite = () => {
     startTransition(async () => {
       const result = await toggleFavoriteAction(activeFilm.id);
+      forgetFilmSheet(activeFilm.id);
       setFavorite(result);
     });
   };
 
   const handleRate = (value: number) => {
     setUserRating(value);
+    forgetFilmSheet(activeFilm.id);
     startRating(() => rateFilmAction(activeFilm.id, value));
   };
 
@@ -131,6 +141,7 @@ export default function FilmModal({
       try {
         const updated = await addCommentAction(activeFilm.id, commentText);
         setComments(updated);
+        forgetFilmSheet(activeFilm.id);
         setCommentText("");
       } catch (err) {
         setCommentError(err instanceof Error ? err.message : "Une erreur est survenue.");
@@ -144,6 +155,7 @@ export default function FilmModal({
       try {
         const updated = await addCommentAction(activeFilm.id, body, parentId);
         setComments(updated);
+        forgetFilmSheet(activeFilm.id);
       } catch (err) {
         setCommentError(err instanceof Error ? err.message : "Une erreur est survenue.");
       }
@@ -154,6 +166,7 @@ export default function FilmModal({
     startCommenting(async () => {
       const updated = await deleteCommentAction(commentId, activeFilm.id);
       setComments(updated);
+      forgetFilmSheet(activeFilm.id);
     });
   };
 
@@ -163,6 +176,7 @@ export default function FilmModal({
       try {
         const updated = await toggleCommentReactionAction(commentId, activeFilm.id, type);
         setComments(updated);
+        forgetFilmSheet(activeFilm.id);
       } catch (err) {
         setCommentError(err instanceof Error ? err.message : "Une erreur est survenue.");
       }
@@ -272,7 +286,7 @@ export default function FilmModal({
 
           <div className={styles.actions}>
             {playTarget && playReleased && (
-              <Link href={`/watch/${playTarget.id}?autoplay=1`} className={styles.playBtn}>
+              <Link href={`/watch/${playTarget.id}?autoplay=1`} className={styles.playBtn} onClick={clearFilmSheets}>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
                   <path d="M8 5v14l11-7z" />
                 </svg>
@@ -357,6 +371,17 @@ export default function FilmModal({
             </div>
           )}
 
+          {film.seriesTitle && !episodesLoaded && (
+            <div className={styles.episodesSection} aria-busy="true">
+              <h3 className={styles.episodesTitle}>Épisodes de {film.seriesTitle}</h3>
+              <div className={styles.epList}>
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className={styles.epSkeleton} />
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* No episode out yet (coming soon): the list stays hidden. */}
           {outEpisodes.length > 0 && film.seriesTitle && (
             <div className={styles.episodesSection}>
@@ -370,6 +395,7 @@ export default function FilmModal({
                       key={ep.id}
                       type="button"
                       onClick={() => setActiveFilm(ep)}
+                      onPointerEnter={() => void loadFilmSheet(ep.id, null).catch(() => {})}
                       className={`${styles.epCard} ${ep.id === activeFilm.id ? styles.epCardActive : ""}`}
                       aria-current={ep.id === activeFilm.id}
                     >

@@ -383,7 +383,7 @@
     border-radius: 12px;
     border: 1px solid rgba(229, 9, 20, 0.35);
     background: rgba(229, 9, 20, 0.08);
-    color: #ff7a80;
+    color: var(--accent-bright);
     font-family: inherit;
     font-size: 0.92rem;
     font-weight: 700;
@@ -452,7 +452,7 @@
 
 .dropdownLogout svg,
 .dropdownLogout:hover svg {
-  color: #ff7a80;
+  color: var(--accent-bright);
 }
 
 /* Not enough room for the icons on mid-size screens */
@@ -600,11 +600,11 @@
 }
 
 .dropdownLogout {
-  color: #ff7a80;
+  color: var(--accent-bright);
 }
 
 .dropdownLogout:hover {
-  color: #ff7a80;
+  color: var(--accent-bright);
   background: rgba(229, 9, 20, 0.12);
 }
 

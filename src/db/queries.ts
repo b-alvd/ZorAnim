@@ -1977,14 +1977,16 @@ export async function getFilmCreatorUserIds(filmId: string): Promise<string[]> {
 
   if (!film.studioId) return [];
 
-  const [studio] = await db.select({ ownerId: studios.ownerId }).from(studios).where(eq(studios.id, film.studioId));
+  const [[studio], members] = await Promise.all([
+    db.select({ ownerId: studios.ownerId }).from(studios).where(eq(studios.id, film.studioId)),
+    db
+      .select({ userId: studioMembers.userId })
+      .from(studioMembers)
+      .where(and(eq(studioMembers.studioId, film.studioId), eq(studioMembers.status, "active"))),
+  ]);
   const ids = new Set<string>();
   if (studio?.ownerId) ids.add(studio.ownerId);
 
-  const members = await db
-    .select({ userId: studioMembers.userId })
-    .from(studioMembers)
-    .where(and(eq(studioMembers.studioId, film.studioId), eq(studioMembers.status, "active")));
   for (const m of members) ids.add(m.userId);
 
   return [...ids];

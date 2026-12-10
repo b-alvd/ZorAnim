@@ -137,7 +137,7 @@
 .avatarError {
   margin-top: 0.4rem;
   font-size: 0.72rem;
-  color: #ff6b6b;
+  color: var(--accent-bright);
   max-width: 120px;
   text-align: center;
 }
@@ -424,7 +424,7 @@
 }
 
 .rowDanger .rowTitle {
-  color: #ff6b6b;
+  color: var(--accent-bright);
 }
 
 .rowText {

@@ -163,7 +163,7 @@
 .kicker {
   font-size: 0.78rem;
   font-weight: 700;
-  color: #ff7a80;
+  color: var(--accent-bright);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

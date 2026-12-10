@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import FilmModal from "@/components/FilmModal/FilmModal";
+import { prefetchFilmSheet } from "@/components/FilmModal/sheetCache";
 import type { Film } from "@/data/types";
 import styles from "./nouveautes.module.css";
 
@@ -46,7 +47,13 @@ export default function Spotlight({
             </svg>
             Regarder
           </Link>
-          <button type="button" className={styles.infoBtn} onClick={() => setOpen(true)}>
+          <button
+            type="button"
+            className={styles.infoBtn}
+            onClick={() => setOpen(true)}
+            onPointerEnter={() => prefetchFilmSheet(film)}
+            onFocus={() => prefetchFilmSheet(film)}
+          >
             Plus d&apos;infos
           </button>
         </div>

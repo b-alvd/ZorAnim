@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import type { Film } from "@/data/types";
 import FilmModal from "@/components/FilmModal/FilmModal";
+import { prefetchFilmSheet } from "@/components/FilmModal/sheetCache";
 import { getPremiereBadge } from "@/lib/premiere";
 import styles from "./Card.module.css";
 
@@ -26,7 +27,13 @@ export default function Card({
 
   return (
     <>
-      <button className={styles.card} onClick={() => setOpen(true)}>
+      <button
+        className={styles.card}
+        onClick={() => setOpen(true)}
+        // Start loading the sheet before the click.
+        onPointerEnter={() => prefetchFilmSheet(film)}
+        onFocus={() => prefetchFilmSheet(film)}
+      >
         <Image
           src={film.poster}
           alt={isSeries ? film.seriesTitle! : film.title}

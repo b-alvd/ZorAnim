@@ -70,7 +70,7 @@
 
 .error {
   font-size: 0.85rem;
-  color: #ff6b6b;
+  color: var(--accent-bright);
 }
 
 .cta {

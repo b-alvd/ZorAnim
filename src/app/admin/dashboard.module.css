@@ -79,7 +79,7 @@
 }
 
 .reactionDown {
-  color: #ff8087;
+  color: var(--accent-bright);
 }
 
 .label {
@@ -248,7 +248,7 @@
 }
 
 .acceptanceBarDown {
-  background: #ff8087;
+  background: var(--accent-bright);
 }
 
 .acceptanceStats {
@@ -588,7 +588,7 @@
 }
 
 .donutDown {
-  stroke: #ff8087;
+  stroke: var(--accent-bright);
   stroke-linecap: round;
 }
 
@@ -655,7 +655,7 @@
 }
 
 .acceptDotDown {
-  background: #ff8087;
+  background: var(--accent-bright);
 }
 
 .acceptDotPending {

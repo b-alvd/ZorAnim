@@ -71,7 +71,7 @@
 }
 
 .kicker {
-  color: #ff7a80;
+  color: var(--accent-bright);
 }
 
 .label {

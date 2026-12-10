@@ -19,7 +19,7 @@
 
 .error {
   font-size: 0.85rem;
-  color: #ff6b6b;
+  color: var(--accent-bright);
 }
 
 .addEpisode {
@@ -47,7 +47,7 @@
   font-family: inherit;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #ff7a80;
+  color: var(--accent-bright);
   cursor: pointer;
 }
 

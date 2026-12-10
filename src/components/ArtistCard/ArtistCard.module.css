@@ -79,7 +79,7 @@
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
   background: rgba(229, 9, 20, 0.15);
-  color: #ff6b73;
+  color: var(--accent-bright);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.02em;

@@ -100,7 +100,7 @@
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
   background: rgba(229, 9, 20, 0.16);
-  color: #ff7a80;
+  color: var(--accent-bright);
   font-size: 0.7rem;
   font-weight: 800;
   text-transform: uppercase;

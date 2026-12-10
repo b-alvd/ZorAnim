@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Film } from "@/data/types";
 import FilmModal from "@/components/FilmModal/FilmModal";
+import { prefetchFilmSheet } from "@/components/FilmModal/sheetCache";
 import styles from "./Hero.module.css";
 
 const INTERVAL_MS = 7000;
@@ -103,7 +104,12 @@ export default function Hero({ slides }: { slides: HeroSlide[] }) {
             </svg>
             {playLabel}
           </Link>
-          <button className={styles.infoBtn} onClick={openModal}>
+          <button
+            className={styles.infoBtn}
+            onClick={openModal}
+            onPointerEnter={() => prefetchFilmSheet(film)}
+            onFocus={() => prefetchFilmSheet(film)}
+          >
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10" />
               <path d="M12 16v-5" />

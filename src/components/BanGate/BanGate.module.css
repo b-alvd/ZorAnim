@@ -59,7 +59,7 @@
 
 .statusRejected {
   font-size: 0.85rem;
-  color: #ff6b6b;
+  color: var(--accent-bright);
   line-height: 1.5;
   text-align: left;
 }
@@ -96,7 +96,7 @@
 
 .error {
   font-size: 0.8rem;
-  color: #ff6b6b;
+  color: var(--accent-bright);
 }
 
 .submitBtn {

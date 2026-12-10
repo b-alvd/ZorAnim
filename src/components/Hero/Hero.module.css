@@ -55,7 +55,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: #ff7a80;
+  color: var(--accent-bright);
 }
 
 .title {

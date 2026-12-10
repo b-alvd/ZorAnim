@@ -22,7 +22,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: #ff7a80;
+  color: var(--accent-bright);
 }
 
 .title {
@@ -173,7 +173,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #ff7a80;
+  color: var(--accent-bright);
 }
 
 .summary ul {
@@ -250,7 +250,7 @@
 }
 
 .prose a {
-  color: #ff7a80;
+  color: var(--accent-bright);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

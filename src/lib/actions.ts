@@ -82,6 +82,37 @@ export async function getFilmSocialDataAction(filmId: string): Promise<{
   };
 }
 
+export type FilmSheetData = Awaited<ReturnType<typeof getFilmSocialDataAction>> & {
+  // Episodes of the series (null for a film, or when not asked).
+  episodes: Film[] | null;
+  watchedEpisodeIds: string[];
+};
+
+// Everything a film's sheet needs, in one call: server actions run one after
+// the other, so separate calls for comments, episodes and "seen" add up.
+export async function getFilmSheetAction(filmId: string, seriesTitle: string | null): Promise<FilmSheetData> {
+  const user = await getCurrentUser();
+  const [filmComments, userRating, creatorUserIds, isFavorite, episodes, watchedIds] = await Promise.all([
+    getFilmComments(filmId, user?.id),
+    user ? getUserRating(user.id, filmId) : Promise.resolve(null),
+    getFilmCreatorUserIds(filmId),
+    user ? isFilmFavorite(user.id, filmId) : Promise.resolve(false),
+    seriesTitle ? getSeriesEpisodes(seriesTitle) : Promise.resolve(null),
+    user && seriesTitle ? getWatchedFilmIds(user.id) : Promise.resolve(new Set<string>()),
+  ]);
+
+  return {
+    comments: filmComments,
+    userRating,
+    currentUserId: user?.id ?? null,
+    canModerate: user?.role === "admin",
+    creatorUserIds,
+    isFavorite,
+    episodes,
+    watchedEpisodeIds: (episodes ?? []).filter((ep) => watchedIds.has(ep.id)).map((ep) => ep.id),
+  };
+}
+
 export async function addCommentAction(filmId: string, body: string, parentId?: string): Promise<Comment[]> {
   const user = await getCurrentUser();
   if (!user) throw new Error("Non authentifié.");
@@ -124,17 +155,6 @@ export async function getNotificationsAction(): Promise<{ notifications: Notific
 
   const [list, unreadCount] = await Promise.all([getNotifications(user.id), getUnreadNotificationCount(user.id)]);
   return { notifications: list, unreadCount };
-}
-
-export async function getSeriesEpisodesAction(seriesTitle: string): Promise<Film[]> {
-  return getSeriesEpisodes(seriesTitle);
-}
-
-export async function getWatchedEpisodeIdsAction(seriesTitle: string): Promise<string[]> {
-  const user = await getCurrentUser();
-  if (!user) return [];
-  const [episodes, watchedIds] = await Promise.all([getSeriesEpisodes(seriesTitle), getWatchedFilmIds(user.id)]);
-  return episodes.filter((ep) => watchedIds.has(ep.id)).map((ep) => ep.id);
 }
 
 export async function markAllNotificationsReadAction(): Promise<void> {
