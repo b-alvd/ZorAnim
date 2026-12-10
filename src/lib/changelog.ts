@@ -7,6 +7,14 @@ export type ChangelogEntry = {
 // Newest first. Keep entries short and user-facing, not commit-by-commit.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.0.1",
+    date: "10 décembre 2026",
+    changes: [
+      "Espace créateur : une annonce affiche les vues de sa bande-annonce, sans les ajouter aux vues de tes contenus.",
+      "Pages artiste : les logos des studios s'affichent proprement, avec des coins qui suivent la forme du logo.",
+    ],
+  },
+  {
     version: "1.0.0",
     date: "10 décembre 2026",
     changes: [

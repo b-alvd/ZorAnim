@@ -98,12 +98,19 @@ function sortEpisodes(episodes: Film[]) {
   );
 }
 
+// Trailer plays of announcements are summed apart: never part of `views`.
 function sumEngagement(ids: string[], engagement: Record<string, Engagement>): Engagement {
-  return ids.reduce(
-    (acc, id) => ({
-      views: acc.views + (engagement[id]?.views ?? 0),
-      comments: acc.comments + (engagement[id]?.comments ?? 0),
-    }),
+  return ids.reduce<Engagement>(
+    (acc, id) => {
+      const e = engagement[id];
+      const trailerViews =
+        e?.trailerViews !== undefined ? (acc.trailerViews ?? 0) + e.trailerViews : acc.trailerViews;
+      return {
+        views: acc.views + (e?.views ?? 0),
+        comments: acc.comments + (e?.comments ?? 0),
+        ...(trailerViews !== undefined ? { trailerViews } : {}),
+      };
+    },
     { views: 0, comments: 0 },
   );
 }
@@ -160,10 +167,22 @@ function Stats({
         {rating !== null ? rating.toFixed(1).replace(".", ",") : "—"}
         {ratingCount > 0 && <span className={styles.ratingCount}>({formatCount(ratingCount)})</span>}
       </span>
-      <span className={styles.statItem} title="Vues">
-        {Icon.eye}
-        {formatCount(engagement.views)}
-      </span>
+      {/* Nothing watched yet but its trailer (an announcement): show those plays. */}
+      {engagement.trailerViews !== undefined && engagement.views === 0 ? (
+        <span
+          className={styles.statItem}
+          title="Vues de la bande-annonce (non comptées dans les vues du contenu)"
+        >
+          {Icon.eye}
+          {formatCount(engagement.trailerViews)}
+          <span className={styles.ratingCount}>BA</span>
+        </span>
+      ) : (
+        <span className={styles.statItem} title="Vues">
+          {Icon.eye}
+          {formatCount(engagement.views)}
+        </span>
+      )}
       <span className={styles.statItem} title="Commentaires">
         {Icon.comment}
         {formatCount(engagement.comments)}
