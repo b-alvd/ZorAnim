@@ -6,6 +6,8 @@ import { useEffect, type RefObject } from "react";
 // shorter), counted at most once per content every 12 hours in a browser.
 // The last count dates are kept in this browser only (localStorage), never
 // sent anywhere: the server just adds one.
+// For a counted viewing, the share of the video actually played is sent once
+// when the viewer leaves or the video ends (creators' completion rate).
 const MIN_PLAYED_SECONDS = 10;
 const WINDOW_MS = 12 * 60 * 60 * 1000;
 const STORAGE_KEY = "zoranim-views";
@@ -44,13 +46,30 @@ export function useViewCounter(videoRef: RefObject<HTMLVideoElement | null>, fil
     let played = 0;
     let last = video.currentTime;
     let done = false;
+    // This viewing was counted here, and its completion not sent yet.
+    let counted = false;
+    let completionSent = false;
 
     const send = () => {
       if (done) return;
       done = true;
       if (countedRecently(filmId)) return;
       rememberCounted(filmId);
+      counted = true;
       fetch(`/api/watch/${filmId}/view`, { method: "POST", keepalive: true }).catch(() => {});
+    };
+    const sendCompletion = () => {
+      if (!counted || completionSent) return;
+      const duration = video.duration;
+      if (!Number.isFinite(duration) || duration <= 0) return;
+      completionSent = true;
+      const body = JSON.stringify({ fraction: Math.min(1, played / duration) });
+      const url = `/api/watch/${filmId}/completion`;
+      if (typeof navigator.sendBeacon === "function") navigator.sendBeacon(url, new Blob([body], { type: "text/plain" }));
+      else fetch(url, { method: "POST", body, keepalive: true }).catch(() => {});
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") sendCompletion();
     };
     const onTime = () => {
       const delta = video.currentTime - last;
@@ -65,14 +84,21 @@ export function useViewCounter(videoRef: RefObject<HTMLVideoElement | null>, fil
     };
     const onEnded = () => {
       if (played > 0) send();
+      sendCompletion();
     };
     video.addEventListener("timeupdate", onTime);
     video.addEventListener("seeking", onSeek);
     video.addEventListener("ended", onEnded);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", sendCompletion);
     return () => {
       video.removeEventListener("timeupdate", onTime);
       video.removeEventListener("seeking", onSeek);
       video.removeEventListener("ended", onEnded);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", sendCompletion);
+      // Leaving the player within the site (next episode, back…).
+      sendCompletion();
     };
   }, [videoRef, filmId, enabled]);
 }

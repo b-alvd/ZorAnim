@@ -1407,6 +1407,7 @@ export async function getMemberViewCounts(filmIds?: string[]): Promise<Map<strin
 }
 
 export async function recordView(filmId: string, isMember: boolean): Promise<void> {
+  await recordViewDay(filmId, isMember);
   if (!isMember) {
     await incrementGuestView(filmId);
     return;
@@ -1416,6 +1417,100 @@ export async function recordView(filmId: string, isMember: boolean): Promise<voi
   } catch (e) {
     // Before migration 0048, members' views are their watch history.
     if (!isMissingColumn(e)) throw e;
+  }
+}
+
+// ----- Views per day and completion (migration 0050) -----
+
+// Today's date in Paris, as YYYY-MM-DD.
+export function parisDay(date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(date);
+}
+
+async function recordViewDay(filmId: string, isMember: boolean): Promise<void> {
+  const day = parisDay();
+  try {
+    await db.run(sql`
+      INSERT INTO film_view_days (film_id, day, member_views, guest_views)
+      VALUES (${filmId}, ${day}, ${isMember ? 1 : 0}, ${isMember ? 0 : 1})
+      ON CONFLICT (film_id, day) DO UPDATE SET
+        member_views = member_views + excluded.member_views,
+        guest_views = guest_views + excluded.guest_views
+    `);
+  } catch (e) {
+    // Before migration 0050 there are no daily statistics.
+    if (!isMissingTable(e)) throw e;
+  }
+}
+
+// Share of the video watched during a counted viewing (0 to 1), sent by the
+// player when the viewer leaves or the video ends.
+export async function recordCompletion(filmId: string, fraction: number): Promise<void> {
+  const value = Math.min(1, Math.max(0, fraction));
+  const day = parisDay();
+  try {
+    await db.run(sql`
+      INSERT INTO film_view_days (film_id, day, completion_sum, completion_n, finished)
+      VALUES (${filmId}, ${day}, ${value}, 1, ${value >= 0.9 ? 1 : 0})
+      ON CONFLICT (film_id, day) DO UPDATE SET
+        completion_sum = completion_sum + excluded.completion_sum,
+        completion_n = completion_n + 1,
+        finished = finished + excluded.finished
+    `);
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+  }
+}
+
+export type CreatorStatsEntry = {
+  filmId: string;
+  day: string;
+  views: number;
+  completionSum: number;
+  completionN: number;
+  finished: number;
+};
+
+export type CreatorStats = {
+  // Whether daily statistics exist yet (migration 0050).
+  enabled: boolean;
+  // Today in Paris (YYYY-MM-DD): the last day of every period.
+  today: string;
+  // First day with data, so the page can say since when it counts.
+  since: string | null;
+  // Rows per content and day, over the last `days` days.
+  entries: CreatorStatsEntry[];
+};
+
+export async function getCreatorStats(filmIds: string[], days = 180): Promise<CreatorStats> {
+  const today = parisDay();
+  const from = new Date(new Date(`${today}T12:00:00Z`).getTime() - (days - 1) * 86400000).toISOString().slice(0, 10);
+  if (filmIds.length === 0) return { enabled: true, today, since: null, entries: [] };
+  try {
+    const ids = sql.join(filmIds.map((id) => sql`${id}`), sql`, `);
+    const [rows, first] = await Promise.all([
+      db.all<{ film_id: string; day: string; views: number; cs: number; cn: number; fin: number }>(sql`
+        SELECT film_id, day, member_views + guest_views AS views, completion_sum AS cs, completion_n AS cn, finished AS fin
+        FROM film_view_days WHERE film_id IN (${ids}) AND day >= ${from}
+      `),
+      db.all<{ day: string | null }>(sql`SELECT min(day) AS day FROM film_view_days WHERE film_id IN (${ids})`),
+    ]);
+    return {
+      enabled: true,
+      today,
+      since: first[0]?.day ?? null,
+      entries: rows.map((r) => ({
+        filmId: r.film_id,
+        day: r.day,
+        views: r.views,
+        completionSum: r.cs,
+        completionN: r.cn,
+        finished: r.fin,
+      })),
+    };
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+    return { enabled: false, today, since: null, entries: [] };
   }
 }
 

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import type { Artist, Film } from "@/data/types";
-import type { PendingSubmission, StudioCreditMember } from "@/db/queries";
+import type { CreatorStats, PendingSubmission, StudioCreditMember } from "@/db/queries";
 import { describeReleaseRequest } from "@/lib/release-request";
 import IdentitySection from "./IdentitySection";
 import ProposeDialog, { presetKey, type ProposePreset } from "./ProposeDialog";
@@ -20,6 +20,8 @@ export type IdentityData = {
   status: Record<string, ContentStatus>;
   banner: string | null;
   portfolioUrl: string | null;
+  // Views per day and completion, for the statistics panel.
+  stats: CreatorStats;
   // Studios the user owns: its members, and who is credited on each project
   // (projectKey → account ids; no entry = the whole studio).
   team: { members: StudioCreditMember[]; credits: Record<string, string[]> } | null;

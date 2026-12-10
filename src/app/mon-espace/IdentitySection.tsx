@@ -21,6 +21,7 @@ import {
 } from "./actions";
 import type { ContentStatus, Engagement, IdentityData } from "./CreatorSpace";
 import type { ProposePreset } from "./ProposeDialog";
+import StatsPanel from "./StatsPanel";
 import adminStyles from "@/app/admin/shared.module.css";
 import styles from "./mon-espace.module.css";
 
@@ -804,6 +805,8 @@ export default function IdentitySection({
           </div>
         ))}
       </div>
+
+      {films.length > 0 && <StatsPanel stats={data.stats} films={films} />}
 
       {pendingSlot}
 
