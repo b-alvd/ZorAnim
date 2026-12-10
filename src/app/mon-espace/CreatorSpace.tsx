@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Artist, Film } from "@/data/types";
 import type { CreatorStats, PendingSubmission, ReviewedSubmission, StudioCreditMember } from "@/db/queries";
-import { describeReleaseRequest } from "@/lib/release-request";
+import { describeReleaseRequest, type ProjectCredit } from "@/lib/release-request";
 import IdentitySection from "./IdentitySection";
 import ProposeDialog, { presetKey, type ProposePreset } from "./ProposeDialog";
 import styles from "./mon-espace.module.css";
@@ -24,6 +24,10 @@ export type IdentityData = {
   portfolioUrl: string | null;
   // Views per day and completion, for the statistics panel.
   stats: CreatorStats;
+  // Detailed credits per project key (series title, else film id), and the
+  // profile's people suggested when filling them.
+  projectCredits: Record<string, ProjectCredit[]>;
+  people: { name: string; artistId: string | null }[];
   // Studios the user owns: its members, and who is credited on each project
   // (projectKey → account ids; no entry = the whole studio).
   team: { members: StudioCreditMember[]; credits: Record<string, string[]> } | null;

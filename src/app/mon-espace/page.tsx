@@ -7,6 +7,7 @@ import {
   getPortfolioUrl,
   getCategories,
   getCreatorStats,
+  getProjectCredits,
   getReviewedSubmissions,
   getFilmEngagement,
   getFilmsByArtist,
@@ -71,14 +72,21 @@ export default async function MonEspacePage({
       const kind = identity.isStudio ? "studio" : "artist";
       // The studio's owner chooses who worked on each project.
       const canChooseTeam = identity.isStudio && ownedIds.has(identity.id);
-      const [engagement, banner, portfolioUrl, members, credits, stats] = await Promise.all([
+      const projectKeys = [...new Set(films.map((f) => f.seriesTitle ?? f.id))];
+      const [engagement, banner, portfolioUrl, members, credits, stats, projectCredits] = await Promise.all([
         getFilmEngagement(films.map((f) => f.id)),
         getBanner(kind, identity.id),
         getPortfolioUrl(kind, identity.id),
-        canChooseTeam ? getStudioCreditMembers(identity.id) : Promise.resolve(null),
+        // Every studio profile: its members are suggested in the credits.
+        identity.isStudio ? getStudioCreditMembers(identity.id) : Promise.resolve(null),
         canChooseTeam ? getStudioProjectCredits([identity.id]) : Promise.resolve(null),
         getCreatorStats(films.map((f) => f.id)),
+        getProjectCredits(projectKeys),
       ]);
+      // People offered when filling the credits, linked to their artist page.
+      const people = identity.isStudio
+        ? (members ?? []).map((m) => ({ name: m.name, artistId: m.artistId }))
+        : [{ name: identity.name, artistId: identity.id }];
       return {
         identity,
         films,
@@ -86,7 +94,9 @@ export default async function MonEspacePage({
         banner,
         portfolioUrl,
         stats,
-        team: members
+        projectCredits: Object.fromEntries(projectCredits),
+        people,
+        team: members && canChooseTeam
           ? { members, credits: Object.fromEntries(credits?.get(identity.id) ?? new Map<string, string[]>()) }
           : null,
         status: Object.fromEntries(films.map((f) => [f.id, statusOf(f)])),

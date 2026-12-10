@@ -19,6 +19,7 @@ import { formatEpisodeLabel, formatEpisodeTag, isReleased } from "@/lib/series";
 import { getPremiereUnlockAt } from "@/lib/premiere";
 import CommentItem from "./CommentItem";
 import { clearFilmSheets, forgetFilmSheet, loadFilmSheet } from "./sheetCache";
+import { groupCredits, type ProjectCredit } from "@/lib/release-request";
 import styles from "./FilmModal.module.css";
 
 const ANIM_MS = 250;
@@ -65,6 +66,8 @@ export default function FilmModal({
   // Until the series' episodes arrive, placeholders hold their place.
   const [episodesLoaded, setEpisodesLoaded] = useState(!film.seriesTitle);
   const [watchedEpisodeIds, setWatchedEpisodeIds] = useState<Set<string>>(new Set());
+  // Detailed credits of the film or series (loaded with the sheet it was opened on).
+  const [credits, setCredits] = useState<ProjectCredit[]>([]);
   const [selectedSeason, setSelectedSeason] = useState<string>(seasonOptionFor(film));
 
   useEffect(() => {
@@ -87,6 +90,7 @@ export default function FilmModal({
         setCanModerate(data.canModerate);
         setCreatorUserIds(data.creatorUserIds);
         setFavorite(data.isFavorite);
+        if (isRoot) setCredits(data.credits);
         if (data.episodes) {
           setEpisodes(data.episodes);
           setWatchedEpisodeIds(new Set(data.watchedEpisodeIds));
@@ -451,6 +455,33 @@ export default function FilmModal({
                 </button>
               )}
             </div>
+          )}
+
+          {credits.length > 0 && (
+            <section className={styles.credits} aria-label="Crédits">
+              <h3 className={styles.creditsTitle}>Crédits</h3>
+              <dl className={styles.creditsList}>
+                {groupCredits(credits).map((g) => (
+                  <div key={g.role} className={styles.creditsRow}>
+                    <dt>{g.role}</dt>
+                    <dd>
+                      {g.people.map((p, i) => (
+                        <span key={`${p.name}-${i}`}>
+                          {i > 0 && ", "}
+                          {p.artistId ? (
+                            <Link href={`/artistes/${p.artistId}`} className={styles.creditsLink} onClick={requestClose}>
+                              {p.name}
+                            </Link>
+                          ) : (
+                            p.name
+                          )}
+                        </span>
+                      ))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           )}
 
           {!released ? (

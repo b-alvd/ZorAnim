@@ -130,3 +130,64 @@ export function reviewMessageProblem(message: string | null | undefined): string
     ? `Le message est trop long (${REVIEW_MESSAGE_MAX_LENGTH} caractères maximum).`
     : null;
 }
+
+// ----- Detailed credits of a project -----
+
+export type ProjectCredit = { role: string; name: string; artistId: string | null };
+
+export const CREDIT_ROLES = [
+  "Réalisation",
+  "Scénario",
+  "Storyboard",
+  "Character design",
+  "Animation",
+  "Décors",
+  "Couleur",
+  "Compositing",
+  "Montage",
+  "Musique",
+  "Son",
+  "Voix",
+  "Production",
+];
+
+export const CREDITS_MAX = 40;
+export const CREDIT_ROLE_MAX_LENGTH = 40;
+export const CREDIT_NAME_MAX_LENGTH = 60;
+
+// Trims, drops empty lines, checks lengths. Returns the clean list or an error.
+export function cleanCredits(input: unknown): { credits: ProjectCredit[] } | { error: string } {
+  if (!Array.isArray(input)) return { error: "Crédits invalides." };
+  const credits: ProjectCredit[] = [];
+  for (const raw of input) {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const role = typeof r.role === "string" ? r.role.trim() : "";
+    const name = typeof r.name === "string" ? r.name.trim() : "";
+    const artistId = typeof r.artistId === "string" && r.artistId ? r.artistId : null;
+    if (!role && !name) continue;
+    if (!role) return { error: `Indique le rôle de ${name}.` };
+    if (!name) return { error: `Indique qui s'est occupé de « ${role} ».` };
+    if (role.length > CREDIT_ROLE_MAX_LENGTH) return { error: `Le rôle « ${role.slice(0, 20)}… » est trop long.` };
+    if (name.length > CREDIT_NAME_MAX_LENGTH) return { error: `Le nom « ${name.slice(0, 20)}… » est trop long.` };
+    credits.push({ role, name, artistId });
+  }
+  if (credits.length > CREDITS_MAX) return { error: `${CREDITS_MAX} crédits au maximum.` };
+  return { credits };
+}
+
+// Consecutive people with the same role are shown on one line.
+export function groupCredits(credits: ProjectCredit[]): { role: string; people: ProjectCredit[] }[] {
+  const groups: { role: string; people: ProjectCredit[] }[] = [];
+  const byRole = new Map<string, { role: string; people: ProjectCredit[] }>();
+  for (const c of credits) {
+    const key = c.role.toLocaleLowerCase("fr");
+    let g = byRole.get(key);
+    if (!g) {
+      g = { role: c.role, people: [] };
+      byRole.set(key, g);
+      groups.push(g);
+    }
+    g.people.push(c);
+  }
+  return groups;
+}

@@ -6,9 +6,11 @@ import {
   deleteFilm,
   getFilm,
   getIdentityOwnership,
+  getSeriesEpisodes,
   getUserIdentities,
   setBanner,
   setPortfolioUrl,
+  setProjectCredits,
   setStudioProjectCredits,
   setSeriesSynopsis,
   setTrailers,
@@ -19,6 +21,7 @@ import {
   type ArtistInput,
   type FilmInput,
 } from "@/db/queries";
+import type { ProjectCredit } from "@/lib/release-request";
 
 // Errors are returned rather than thrown: Next.js hides thrown messages in
 // production, and these ones are meant for the creator.
@@ -180,4 +183,21 @@ export async function setProjectTeamAction(
   userIds: string[] | null
 ): Promise<CreatorActionResult> {
   return run((userId) => setStudioProjectCredits(studioId, projectKey, userIds, userId));
+}
+
+// Detailed credits of a project (a film, or a whole series: key = its
+// title). Anyone who manages the profile publishing it can edit them.
+export async function setProjectCreditsAction(
+  identityId: string,
+  projectKey: string,
+  credits: ProjectCredit[]
+): Promise<CreatorActionResult> {
+  return run(async (userId) => {
+    const identities = await getUserIdentities(userId);
+    if (!identities.some((i) => i.id === identityId)) throw new Error("Non autorisé.");
+    const film = await getFilm(projectKey);
+    const contents = film && !film.seriesTitle ? [film] : await getSeriesEpisodes(projectKey);
+    if (!contents.some((c) => c.artistId === identityId)) throw new Error("Projet introuvable sur ce profil.");
+    await setProjectCredits(projectKey, credits);
+  });
 }

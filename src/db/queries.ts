@@ -33,6 +33,8 @@ import {
   describeReleaseRequest,
   parseReleaseRequest,
   reviewMessageProblem,
+  cleanCredits,
+  type ProjectCredit,
   type ReleaseRequest,
 } from "@/lib/release-request";
 
@@ -657,6 +659,7 @@ export async function adminUpdateSeries(
     .where(eq(films.seriesTitle, oldSeriesTitle));
   await renameSeriesTrailers(oldSeriesTitle, input.seriesTitle);
   await renameStudioProjectCredits(null, oldSeriesTitle, input.seriesTitle);
+  await renameProjectCredits(oldSeriesTitle, input.seriesTitle);
 }
 
 export async function deleteSeries(seriesTitle: string): Promise<void> {
@@ -677,6 +680,7 @@ export async function updateSeriesInfo(
     .where(and(identityCondition, eq(films.seriesTitle, oldSeriesTitle)));
   await renameSeriesTrailers(oldSeriesTitle, input.seriesTitle);
   if (studioId) await renameStudioProjectCredits(studioId, oldSeriesTitle, input.seriesTitle);
+  await renameProjectCredits(oldSeriesTitle, input.seriesTitle);
 }
 
 export type ArtistInput = {
@@ -3306,7 +3310,14 @@ export async function getArtistStudioCredit(artistId: string): Promise<(film: Fi
   };
 }
 
-export type StudioCreditMember = { userId: string; name: string; avatar: string | null; isOwner: boolean };
+export type StudioCreditMember = {
+  userId: string;
+  name: string;
+  avatar: string | null;
+  isOwner: boolean;
+  // Their artist profile, if they have one (to link their credits).
+  artistId: string | null;
+};
 
 // Owner first, then the active members, as they can be credited.
 export async function getStudioCreditMembers(studioId: string): Promise<StudioCreditMember[]> {
@@ -3316,6 +3327,7 @@ export async function getStudioCreditMembers(studioId: string): Promise<StudioCr
       userId: users.id,
       userName: users.name,
       userAvatar: users.avatarUrl,
+      artistId: artists.id,
       artistName: artists.name,
       artistAvatar: artists.avatar,
     })
@@ -3335,6 +3347,7 @@ export async function getStudioCreditMembers(studioId: string): Promise<StudioCr
       name: r.artistName ?? r.userName,
       avatar: r.artistAvatar || r.userAvatar || null,
       isOwner: r.userId === studio?.ownerId,
+      artistId: r.artistId ?? null,
     }))
     .sort((a, b) => Number(b.isOwner) - Number(a.isOwner) || a.name.localeCompare(b.name, "fr"));
 }
@@ -3507,4 +3520,67 @@ export async function notifyFollowersOfContent(filmId: string, excludeUserIds: s
   await db
     .insert(notifications)
     .values(recipients.map((userId) => ({ id: randomUUID(), userId, type: "followed_content", message, link })));
+}
+
+/* ---------- Detailed credits (migration 0052) ---------- */
+
+const PROJECT_CREDITS_MIGRATION_MESSAGE =
+  "Les crédits détaillés ne sont pas encore activés (migration 0052 à lancer).";
+
+function parseCredits(raw: string): ProjectCredit[] {
+  try {
+    const parsed = cleanCredits(JSON.parse(raw));
+    return "credits" in parsed ? parsed.credits : [];
+  } catch {
+    return [];
+  }
+}
+
+// Credits of each project key given (series title, else film id).
+export async function getProjectCredits(keys: string[]): Promise<Map<string, ProjectCredit[]>> {
+  const map = new Map<string, ProjectCredit[]>();
+  if (keys.length === 0) return map;
+  try {
+    const rows = await db.all<{ project_key: string; credits: string }>(
+      sql`SELECT project_key, credits FROM project_credits WHERE project_key IN (${sql.join(
+        keys.map((k) => sql`${k}`),
+        sql`, `
+      )})`
+    );
+    for (const r of rows) map.set(r.project_key, parseCredits(r.credits));
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+  }
+  return map;
+}
+
+// Replaces a project's credits (empty list: removes them). The caller
+// checks the user may edit the project.
+export async function setProjectCredits(projectKey: string, input: unknown): Promise<void> {
+  const cleaned = cleanCredits(input);
+  if ("error" in cleaned) throw new Error(cleaned.error);
+  try {
+    if (cleaned.credits.length === 0) {
+      await db.run(sql`DELETE FROM project_credits WHERE project_key = ${projectKey}`);
+      return;
+    }
+    await db.run(sql`
+      INSERT INTO project_credits (project_key, credits, updated_at)
+      VALUES (${projectKey}, ${JSON.stringify(cleaned.credits)}, current_timestamp)
+      ON CONFLICT (project_key) DO UPDATE SET credits = excluded.credits, updated_at = excluded.updated_at
+    `);
+  } catch (e) {
+    if (isMissingTable(e)) throw new Error(PROJECT_CREDITS_MIGRATION_MESSAGE);
+    throw e;
+  }
+}
+
+// A renamed series keeps its credits.
+async function renameProjectCredits(oldKey: string, newKey: string): Promise<void> {
+  if (oldKey === newKey) return;
+  try {
+    await db.run(sql`UPDATE project_credits SET project_key = ${newKey} WHERE project_key = ${oldKey}`);
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+  }
 }

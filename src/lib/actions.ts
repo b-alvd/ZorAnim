@@ -25,7 +25,9 @@ import {
   type Comment,
   type FollowKind,
   type Notification,
+  getProjectCredits,
 } from "@/db/queries";
+import type { ProjectCredit } from "@/lib/release-request";
 import type { Film } from "@/data/types";
 
 export async function submitBanAppealAction(message: string): Promise<void> {
@@ -89,19 +91,24 @@ export type FilmSheetData = Awaited<ReturnType<typeof getFilmSocialDataAction>> 
   // Episodes of the series (null for a film, or when not asked).
   episodes: Film[] | null;
   watchedEpisodeIds: string[];
+  // Detailed credits of the project: the series' when seriesTitle is given,
+  // else the film's (an episode alone has none of its own).
+  credits: ProjectCredit[];
 };
 
 // Everything a film's sheet needs, in one call: server actions run one after
 // the other, so separate calls for comments, episodes and "seen" add up.
 export async function getFilmSheetAction(filmId: string, seriesTitle: string | null): Promise<FilmSheetData> {
   const user = await getCurrentUser();
-  const [filmComments, userRating, creatorUserIds, isFavorite, episodes, watchedIds] = await Promise.all([
+  const projectKey = seriesTitle ?? filmId;
+  const [filmComments, userRating, creatorUserIds, isFavorite, episodes, watchedIds, credits] = await Promise.all([
     getFilmComments(filmId, user?.id),
     user ? getUserRating(user.id, filmId) : Promise.resolve(null),
     getFilmCreatorUserIds(filmId),
     user ? isFilmFavorite(user.id, filmId) : Promise.resolve(false),
     seriesTitle ? getSeriesEpisodes(seriesTitle) : Promise.resolve(null),
     user && seriesTitle ? getWatchedFilmIds(user.id) : Promise.resolve(new Set<string>()),
+    getProjectCredits([projectKey]),
   ]);
 
   return {
@@ -113,6 +120,7 @@ export async function getFilmSheetAction(filmId: string, seriesTitle: string | n
     isFavorite,
     episodes,
     watchedEpisodeIds: (episodes ?? []).filter((ep) => watchedIds.has(ep.id)).map((ep) => ep.id),
+    credits: credits.get(projectKey) ?? [],
   };
 }
 

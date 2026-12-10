@@ -7,6 +7,13 @@ export type ChangelogEntry = {
 // Newest first. Keep entries short and user-facing, not commit-by-commit.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2.0",
+    date: "10 décembre 2026",
+    changes: [
+      "Crédits détaillés : indique qui a fait quoi sur chaque film ou série (réalisation, animation, musique, voix…) depuis ton Espace créateur. Les crédits s'affichent sur la fiche, avec un lien vers la page des personnes qui ont un profil sur ZorAnim.",
+    ],
+  },
+  {
     version: "1.1.0",
     date: "10 décembre 2026",
     changes: [

@@ -12,7 +12,15 @@ import { RATING_OPTIONS } from "@/lib/ratings";
 import { formatEpisodeTag } from "@/lib/series";
 import type { StudioCreditMember } from "@/db/queries";
 import {
+  CREDIT_NAME_MAX_LENGTH,
+  CREDIT_ROLE_MAX_LENGTH,
+  CREDIT_ROLES,
+  CREDITS_MAX,
+  type ProjectCredit,
+} from "@/lib/release-request";
+import {
   deleteOwnFilmAction,
+  setProjectCreditsAction,
   setProjectTeamAction,
   updateOwnFilmAction,
   updateOwnProfileAction,
@@ -74,6 +82,16 @@ const Icon = {
   plus: (
     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.5">
       <path d="M12 5v14M5 12h14" />
+    </svg>
+  ),
+  credits: (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M4 6h16M4 12h10M4 18h13" />
+    </svg>
+  ),
+  close: (
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2">
+      <path d="M6 6l12 12M18 6L6 18" />
     </svg>
   ),
   team: (
@@ -288,8 +306,10 @@ function FilmRow({
   onProposeVideo,
   videoPending,
   team,
+  credits,
 }: {
   team?: TeamSlot;
+  credits: CreditsSlot;
   film: Film;
   status: ContentStatus;
   engagement: Engagement;
@@ -313,6 +333,7 @@ function FilmRow({
           {film.durationMinutes > 0 ? ` · ${film.duration}` : ""}
         </span>
         {team && <TeamLine team={team} />}
+        <CreditsLine credits={credits} />
         {/* Under the title: the actions column only fits the icons. */}
         {isAnnouncementFiche &&
           (videoPending ? (
@@ -355,8 +376,10 @@ function SeriesRow({
   onDeleteEpisode,
   onAddEpisode,
   team,
+  credits,
 }: {
   team?: TeamSlot;
+  credits: CreditsSlot;
   title: string;
   episodes: Film[];
   status: Record<string, ContentStatus>;
@@ -392,6 +415,7 @@ function SeriesRow({
             {realEpisodes.length} épisode{realEpisodes.length > 1 ? "s" : ""} · {cover.category}
           </span>
           {team && <TeamLine team={team} />}
+          <CreditsLine credits={credits} />
         </div>
         <Stats rating={cover.avgRating} ratingCount={cover.ratingCount} engagement={total} />
         <div className={styles.rowActions}>
@@ -450,6 +474,153 @@ function SeriesRow({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ---------- Detailed credits ---------- */
+
+type CreditsSlot = { credits: ProjectCredit[]; onEdit: () => void };
+
+function CreditsLine({ credits }: { credits: CreditsSlot }) {
+  const n = credits.credits.length;
+  const roles = [...new Set(credits.credits.map((c) => c.role))];
+  return (
+    <button
+      type="button"
+      className={`${styles.teamLine} ${n === 0 ? styles.creditsEmpty : ""}`}
+      onClick={credits.onEdit}
+      title="Qui a fait quoi : affiché sur la fiche"
+    >
+      {Icon.credits}
+      <span>{n === 0 ? "Ajouter les crédits" : `Crédits · ${roles.slice(0, 3).join(", ")}${roles.length > 3 ? "…" : ""}`}</span>
+    </button>
+  );
+}
+
+type CreditDraft = ProjectCredit & { key: number };
+
+function CreditsForm({
+  initial,
+  people,
+  pending,
+  error,
+  onSave,
+}: {
+  initial: ProjectCredit[];
+  people: { name: string; artistId: string | null }[];
+  pending: boolean;
+  error: string | null;
+  onSave: (credits: ProjectCredit[]) => void;
+}) {
+  const [nextKey, setNextKey] = useState(initial.length + 1);
+  const [rows, setRows] = useState<CreditDraft[]>(() =>
+    initial.length
+      ? initial.map((c, i) => ({ ...c, key: i }))
+      : [{ role: "", name: "", artistId: null, key: 0 }],
+  );
+  const linkOf = new Map(people.filter((p) => p.artistId).map((p) => [p.name.toLocaleLowerCase("fr"), p.artistId]));
+  const update = (key: number, patch: Partial<ProjectCredit>) =>
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.key !== key) return r;
+        const next = { ...r, ...patch };
+        // Typing a profile member's name links the credit to their page.
+        if (patch.name !== undefined) next.artistId = linkOf.get(patch.name.trim().toLocaleLowerCase("fr")) ?? null;
+        return next;
+      }),
+    );
+  const add = () => {
+    setRows((prev) => [...prev, { role: "", name: "", artistId: null, key: nextKey }]);
+    setNextKey((k) => k + 1);
+  };
+  const move = (index: number, delta: number) =>
+    setRows((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(index, 1);
+      next.splice(index + delta, 0, item);
+      return next;
+    });
+
+  return (
+    <div className={styles.dialog}>
+      <p className={styles.dialogText}>
+        Qui a fait quoi ? Les crédits s&apos;affichent sur la fiche, dans l&apos;ordre de cette liste. Les personnes qui
+        ont un profil sur ZorAnim sont reliées à leur page.
+      </p>
+      <datalist id="credit-roles">
+        {CREDIT_ROLES.map((r) => (
+          <option key={r} value={r} />
+        ))}
+      </datalist>
+      <datalist id="credit-people">
+        {people.map((p) => (
+          <option key={p.name} value={p.name} />
+        ))}
+      </datalist>
+      <div className={styles.creditRows}>
+        {rows.map((r, i) => (
+          <div key={r.key} className={styles.creditRow}>
+            <div className={styles.creditMove}>
+              <button type="button" aria-label="Monter" disabled={i === 0} onClick={() => move(i, -1)}>
+                ▲
+              </button>
+              <button type="button" aria-label="Descendre" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
+                ▼
+              </button>
+            </div>
+            <input
+              className={styles.creditInput}
+              list="credit-roles"
+              placeholder="Rôle (ex. Animation)"
+              aria-label="Rôle"
+              maxLength={CREDIT_ROLE_MAX_LENGTH}
+              value={r.role}
+              onChange={(e) => update(r.key, { role: e.target.value })}
+            />
+            <div className={styles.creditNameWrap}>
+              <input
+                className={styles.creditInput}
+                list="credit-people"
+                placeholder="Nom"
+                aria-label="Nom"
+                maxLength={CREDIT_NAME_MAX_LENGTH}
+                value={r.name}
+                onChange={(e) => update(r.key, { name: e.target.value })}
+              />
+              {r.artistId && (
+                <span className={styles.creditLinked} title="Relié à son profil ZorAnim">
+                  Profil
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              className={styles.creditRemove}
+              aria-label="Retirer"
+              onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}
+            >
+              {Icon.close}
+            </button>
+          </div>
+        ))}
+      </div>
+      {rows.length < CREDITS_MAX && (
+        <button type="button" className={styles.creditAdd} onClick={add}>
+          {Icon.plus} Ajouter une personne
+        </button>
+      )}
+      {error && <p className={styles.error}>{error}</p>}
+      <div className={styles.dialogActions}>
+        <button
+          type="button"
+          className={styles.primaryBtn}
+          disabled={pending}
+          onClick={() => onSave(rows.map(({ role, name, artistId }) => ({ role, name, artistId })))}
+        >
+          {pending ? "Enregistrement…" : "Enregistrer"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -721,6 +892,12 @@ export default function IdentitySection({
   const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
   // Project whose team is being chosen: its key (series title or film id).
   const [teamFor, setTeamFor] = useState<{ key: string; label: string } | null>(null);
+  // Project whose detailed credits are being edited.
+  const [creditsFor, setCreditsFor] = useState<{ key: string; label: string } | null>(null);
+  const creditsSlot = (key: string, label: string): CreditsSlot => ({
+    credits: data.projectCredits[key] ?? [],
+    onEdit: () => setCreditsFor({ key, label }),
+  });
   const action = useCreatorAction();
   const team = data.team;
   const nameOf = new Map((team?.members ?? []).map((m) => [m.userId, m.name]));
@@ -914,6 +1091,7 @@ export default function IdentitySection({
                 onProposeVideo={() => onPropose({ kind: "announcement", film: row.film })}
                 videoPending={pendingAnnouncementIds.includes(row.film.id)}
                 team={teamSlot(row.film.id, `« ${row.film.title} »`)}
+                credits={creditsSlot(row.film.id, `« ${row.film.title} »`)}
               />
             ) : (
               <SeriesRow
@@ -929,6 +1107,7 @@ export default function IdentitySection({
                 }
                 onAddEpisode={() => proposeEpisode(row.title)}
                 team={teamSlot(row.title, `la série « ${row.title} »`)}
+                credits={creditsSlot(row.title, `la série « ${row.title} »`)}
               />
             ),
           )}
@@ -936,6 +1115,28 @@ export default function IdentitySection({
       )}
 
       <ConfirmDelete target={deleting} onClose={() => setDeleting(null)} />
+
+      <Modal
+        open={!!creditsFor}
+        onClose={closeModal(() => setCreditsFor(null))}
+        title={creditsFor ? `Crédits de ${creditsFor.label}` : ""}
+      >
+        {creditsFor && (
+          <CreditsForm
+            key={creditsFor.key}
+            initial={data.projectCredits[creditsFor.key] ?? []}
+            people={data.people}
+            pending={action.isPending}
+            error={action.error}
+            onSave={(credits) =>
+              action.run(
+                () => setProjectCreditsAction(identity.id, creditsFor.key, credits),
+                () => setCreditsFor(null),
+              )
+            }
+          />
+        )}
+      </Modal>
 
       {team && (
         <Modal

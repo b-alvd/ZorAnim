@@ -1005,3 +1005,51 @@
     animation: none;
   }
 }
+
+/* ---------- Detailed credits ---------- */
+
+.credits {
+  margin: 1.75rem 0;
+}
+
+.creditsTitle {
+  margin-bottom: 0.7rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.creditsList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.creditsRow {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
+  gap: 1rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.creditsRow dt {
+  color: #8a8a8a;
+}
+
+.creditsRow dd {
+  margin: 0;
+  color: #e5e5e5;
+}
+
+.creditsLink {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.25);
+  text-underline-offset: 3px;
+}
+
+.creditsLink:hover {
+  text-decoration-color: var(--accent-bright, #ff1a25);
+}
