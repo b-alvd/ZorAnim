@@ -10,7 +10,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.0.1",
     date: "10 décembre 2026",
     changes: [
-      "Espace créateur : une annonce affiche les vues de sa bande-annonce, sans les ajouter aux vues de tes contenus.",
+      "Espace créateur : les vues des bandes-annonces s'affichent à part, sans s'ajouter aux vues de tes contenus. On les retrouve sur la ligne d'une annonce, et dans la liste des épisodes d'une série.",
       "Pages artiste : les logos des studios s'affichent proprement, avec des coins qui suivent la forme du logo.",
     ],
   },

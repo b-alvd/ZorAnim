@@ -77,19 +77,10 @@ export default async function MonEspacePage({
         canChooseTeam ? getStudioProjectCredits([identity.id]) : Promise.resolve(null),
         getCreatorStats(films.map((f) => f.id)),
       ]);
-      // An announcement has no video of its own: what people watch is its
-      // trailers, counted apart (trailers.views). Shown on its row, but kept
-      // out of the content views and every total.
-      const withTrailers = new Map<string, { views: number; comments: number; trailerViews?: number }>(engagement);
-      for (const f of films) {
-        if (f.episodeKind !== "announcement") continue;
-        const e = engagement.get(f.id) ?? { views: 0, comments: 0 };
-        withTrailers.set(f.id, { ...e, trailerViews: f.trailers.reduce((n, t) => n + t.views, 0) });
-      }
       return {
         identity,
         films,
-        engagement: Object.fromEntries(withTrailers),
+        engagement: Object.fromEntries(engagement),
         banner,
         portfolioUrl,
         stats,

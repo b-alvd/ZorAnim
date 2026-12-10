@@ -98,21 +98,20 @@ function sortEpisodes(episodes: Film[]) {
   );
 }
 
-// Trailer plays of announcements are summed apart: never part of `views`.
 function sumEngagement(ids: string[], engagement: Record<string, Engagement>): Engagement {
-  return ids.reduce<Engagement>(
-    (acc, id) => {
-      const e = engagement[id];
-      const trailerViews =
-        e?.trailerViews !== undefined ? (acc.trailerViews ?? 0) + e.trailerViews : acc.trailerViews;
-      return {
-        views: acc.views + (e?.views ?? 0),
-        comments: acc.comments + (e?.comments ?? 0),
-        ...(trailerViews !== undefined ? { trailerViews } : {}),
-      };
-    },
+  return ids.reduce(
+    (acc, id) => ({
+      views: acc.views + (engagement[id]?.views ?? 0),
+      comments: acc.comments + (engagement[id]?.comments ?? 0),
+    }),
     { views: 0, comments: 0 },
   );
+}
+
+// Trailers are counted apart from the content (trailers.views). A series'
+// trailers are shared by all its episodes, so any episode gives the list.
+function trailerViewsOf(trailers: Film["trailers"]): number | undefined {
+  return trailers.length ? trailers.reduce((n, t) => n + t.views, 0) : undefined;
 }
 
 function seriesStatus(episodes: Film[], status: Record<string, ContentStatus>): ContentStatus {
@@ -147,6 +146,22 @@ function StatusPill({ status }: { status: ContentStatus }) {
   return <span className={`${styles.status} ${styles[`status_${status}`]}`}>{STATUS_LABEL[status]}</span>;
 }
 
+// A trailer's own line: only its plays, no rating nor comments.
+function TrailerStats({ views }: { views: number }) {
+  return (
+    <div className={styles.stats}>
+      <span className={styles.statItem}>
+        <span className={styles.starIcon}>{Icon.star}</span>—
+      </span>
+      <span className={styles.statItem} title="Vues de la bande-annonce (non comptées dans les vues du contenu)">
+        {Icon.eye}
+        {formatCount(views)}
+      </span>
+      <span className={styles.statItem}>{Icon.comment}—</span>
+    </div>
+  );
+}
+
 function Stats({
   rating,
   ratingCount,
@@ -178,7 +193,14 @@ function Stats({
           <span className={styles.ratingCount}>BA</span>
         </span>
       ) : (
-        <span className={styles.statItem} title="Vues">
+        <span
+          className={styles.statItem}
+          title={
+            engagement.trailerViews
+              ? `Vues · bande-annonce : ${formatCount(engagement.trailerViews)} de plus, non comptées ici`
+              : "Vues"
+          }
+        >
           {Icon.eye}
           {formatCount(engagement.views)}
         </span>
@@ -301,7 +323,11 @@ function FilmRow({
             </button>
           ))}
       </div>
-      <Stats rating={film.avgRating} ratingCount={film.ratingCount} engagement={engagement} />
+      <Stats
+        rating={film.avgRating}
+        ratingCount={film.ratingCount}
+        engagement={{ ...engagement, trailerViews: trailerViewsOf(film.trailers) }}
+      />
       <div className={styles.rowActions}>
         {team && (
           <IconButton label="Équipe du projet" onClick={team.onEdit}>
@@ -344,10 +370,14 @@ function SeriesRow({
   const sorted = sortEpisodes(episodes);
   const cover = sorted.find((e) => e.episodeKind === "episode") ?? sorted[0];
   const realEpisodes = sorted.filter((e) => e.episodeKind === "episode");
-  const total = sumEngagement(
-    sorted.map((e) => e.id),
-    engagement,
-  );
+  const trailers = cover.trailers;
+  const total = {
+    ...sumEngagement(
+      sorted.map((e) => e.id),
+      engagement,
+    ),
+    trailerViews: trailerViewsOf(trailers),
+  };
 
   return (
     <div className={`${styles.row} ${styles.seriesRow} ${open ? styles.seriesOpen : ""}`}>
@@ -386,6 +416,15 @@ function SeriesRow({
 
       {open && (
         <div className={styles.episodes}>
+          {trailers.map((t) => (
+            <div key={t.id} className={styles.episode}>
+              <span className={styles.episodeTag}>BA</span>
+              <span className={styles.episodeTitle}>{t.title}</span>
+              <span className={styles.trailerNote}>Bande-annonce</span>
+              <TrailerStats views={t.views} />
+              <div className={styles.rowActions} />
+            </div>
+          ))}
           {sorted.map((ep) => (
             <div key={ep.id} className={styles.episode}>
               <span className={styles.episodeTag}>{formatEpisodeTag(ep)}</span>

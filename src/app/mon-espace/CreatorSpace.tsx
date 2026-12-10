@@ -12,7 +12,8 @@ import styles from "./mon-espace.module.css";
 import proposeStyles from "./propose.module.css";
 
 export type ContentStatus = "online" | "soon" | "announcement";
-// trailerViews: plays of an announcement's trailers, shown on its row only.
+// trailerViews: plays of the trailers, counted apart and never part of
+// `views` nor of any total (shown on an announcement's or series' row).
 export type Engagement = { views: number; comments: number; trailerViews?: number };
 export type IdentityData = {
   identity: Artist;

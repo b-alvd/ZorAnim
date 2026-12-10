@@ -604,6 +604,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.trailerNote {
+  font-size: 0.72rem;
+  color: #7a7a7a;
+}
+
 .episodeTitle {
   font-size: 0.86rem;
   color: #e5e5e5;
