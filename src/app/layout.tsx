@@ -30,6 +30,7 @@ const montserrat = Montserrat({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: SITE.name,
+  ...(SITE.googleVerification ? { verification: { google: SITE.googleVerification } } : {}),
   ...seo({ title: `${SITE.name} | ${SITE.tagline}`, description: SITE.description }),
 };
 

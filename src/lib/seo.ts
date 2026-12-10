@@ -25,6 +25,9 @@ export const SITE = {
   // Public links of ZorAnim (Instagram, YouTube, X, TikTok…), shown to
   // Google as the same organization. Leave empty if none.
   socialLinks: [] as string[],
+  // Google Search Console, "Préfixe de l'URL" → "Balise HTML": paste only
+  // the code found in content="…" of the tag it gives.
+  googleVerification: "",
 };
 
 export type PageKey = keyof typeof PAGES;
