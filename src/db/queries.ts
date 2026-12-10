@@ -29,7 +29,12 @@ import { formatEpisodeTag, isReleased, splitComingSoon } from "@/lib/series";
 import { placeholderAvatar } from "@/lib/placeholder";
 import { seriesRatingSummary } from "@/lib/series-rating";
 import { getPremiereStatus, liveSeconds } from "@/lib/premiere";
-import { describeReleaseRequest, parseReleaseRequest, type ReleaseRequest } from "@/lib/release-request";
+import {
+  describeReleaseRequest,
+  parseReleaseRequest,
+  reviewMessageProblem,
+  type ReleaseRequest,
+} from "@/lib/release-request";
 
 const filmSelection = {
   id: films.id,
@@ -1014,6 +1019,8 @@ export type AdminFilmRequest = FilmSubmission & {
   accountName: string | null;
   accountEmail: string | null;
   releaseRequest: ReleaseRequest;
+  // The team's message sent with the decision (migration 0051).
+  reviewMessage: string | null;
 };
 export type AdminArtistRequest = ArtistSubmission & { accountName: string | null; accountEmail: string | null };
 export type AdminBanAppeal = BanAppeal & {
@@ -1058,13 +1065,17 @@ export async function getAdminRequests(): Promise<{
       .innerJoin(users, eq(banAppeals.userId, users.id))
       .orderBy(desc(banAppeals.createdAt)),
   ]);
-  const releases = await getReleaseRequests(filmRows.map((r) => r.s.id));
+  const [releases, reviewMessages] = await Promise.all([
+    getReleaseRequests(filmRows.map((r) => r.s.id)),
+    getReviewMessages(),
+  ]);
   return {
     films: filmRows.map((r) => ({
       ...r.s,
       accountName: r.accountName,
       accountEmail: r.accountEmail,
       releaseRequest: releases.get(r.s.id) ?? parseReleaseRequest(null),
+      reviewMessage: reviewMessages.get(r.s.id) ?? null,
     })),
     artists: artistRows.map((r) => ({ ...r.s, accountName: r.accountName, accountEmail: r.accountEmail })),
     appeals: appealRows as AdminBanAppeal[],
@@ -1105,9 +1116,15 @@ export async function updateFilmSubmission(id: string, input: FilmSubmissionInpu
   await db.update(filmSubmissions).set(input).where(eq(filmSubmissions.id, id));
 }
 
-export async function acceptFilmSubmission(id: string, identity?: { id: string; isStudio: boolean }): Promise<void> {
+export async function acceptFilmSubmission(
+  id: string,
+  identity?: { id: string; isStudio: boolean },
+  reviewMessage?: string | null
+): Promise<void> {
   const submission = await getFilmSubmission(id);
   if (!submission) return;
+  // Saved first: if it can't be, nothing is accepted.
+  const hasMessage = await saveReviewAnswer(id, reviewMessage);
 
   const resolvedArtistId = identity ? (identity.isStudio ? null : identity.id) : submission.artistId;
   const resolvedStudioId = identity ? (identity.isStudio ? identity.id : null) : submission.studioId;
@@ -1180,7 +1197,7 @@ export async function acceptFilmSubmission(id: string, identity?: { id: string; 
     await createNotification(
       submission.userId,
       "film_submission_accepted",
-      `« ${name} » a été accepté. ${when}`,
+      `« ${name} » a été accepté. ${when}${hasMessage ? " L'équipe t'a laissé un message." : ""}`,
       "/mon-espace"
     );
   }
@@ -1190,17 +1207,113 @@ export async function acceptFilmSubmission(id: string, identity?: { id: string; 
   );
 }
 
-export async function refuseFilmSubmission(id: string): Promise<void> {
+export async function refuseFilmSubmission(id: string, reviewMessage?: string | null): Promise<void> {
   const submission = await getFilmSubmission(id);
+  const hasMessage = await saveReviewAnswer(id, reviewMessage);
   await db.update(filmSubmissions).set({ status: "refused" }).where(eq(filmSubmissions.id, id));
 
   if (submission?.userId) {
+    const name = submission.seriesTitle ? `${submission.seriesTitle} · ${submission.title}` : submission.title;
     await createNotification(
       submission.userId,
       "film_submission_refused",
-      `Ta soumission "${submission.title}" a été refusée.`,
-      "/profil"
+      `« ${name} » n'a pas été accepté.${hasMessage ? " L'équipe t'explique pourquoi dans ton Espace créateur." : ""}`,
+      "/mon-espace"
     );
+  }
+}
+
+// ----- The team's answer to a proposal (migration 0051) -----
+
+async function getReviewMessages(): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  try {
+    const rows = await db.all<{ id: string; m: string }>(
+      sql`SELECT id, review_message AS m FROM film_submissions WHERE review_message IS NOT NULL`
+    );
+    for (const r of rows) map.set(r.id, r.m);
+  } catch (e) {
+    if (!isMissingColumn(e)) throw e;
+  }
+  return map;
+}
+
+const REVIEW_MIGRATION_MESSAGE =
+  "Les réponses aux propositions ne sont pas encore activées (migration 0051 à lancer). Retire le message pour continuer.";
+
+// Stores the decision date and the optional message. Returns whether a
+// message was left. Without the migration, a decision without message still
+// goes through; one with a message is refused rather than losing it.
+async function saveReviewAnswer(id: string, message: string | null | undefined): Promise<boolean> {
+  const text = (message ?? "").trim();
+  const problem = reviewMessageProblem(text);
+  if (problem) throw new Error(problem);
+  try {
+    await db.run(
+      sql`UPDATE film_submissions SET review_message = ${text || null}, reviewed_at = current_timestamp WHERE id = ${id}`
+    );
+  } catch (e) {
+    if (!isMissingColumn(e)) throw e;
+    if (text) throw new Error(REVIEW_MIGRATION_MESSAGE);
+  }
+  return !!text;
+}
+
+export type ReviewedSubmission = {
+  id: string;
+  title: string;
+  seriesTitle: string | null;
+  seasonNumber: number | null;
+  episodeNumber: number | null;
+  poster: string;
+  status: "accepted" | "refused";
+  message: string | null;
+  reviewedAt: string;
+  // The profile it was proposed for.
+  identityId: string | null;
+};
+
+// The user's proposals answered by the team in the last `days` days: every
+// refusal, and acceptances that came with a message. Newest first.
+export async function getReviewedSubmissions(userId: string, days = 60): Promise<ReviewedSubmission[]> {
+  try {
+    const rows = await db.all<{
+      id: string;
+      title: string;
+      series_title: string | null;
+      season_number: number | null;
+      episode_number: number | null;
+      poster: string;
+      status: string;
+      review_message: string | null;
+      reviewed_at: string;
+      artist_id: string | null;
+      studio_id: string | null;
+    }>(sql`
+      SELECT id, title, series_title, season_number, episode_number, poster, status, review_message, reviewed_at, artist_id, studio_id
+      FROM film_submissions
+      WHERE user_id = ${userId}
+        AND reviewed_at IS NOT NULL
+        AND reviewed_at >= datetime('now', ${`-${days} days`})
+        AND (status = 'refused' OR (status = 'accepted' AND review_message IS NOT NULL))
+      ORDER BY reviewed_at DESC
+      LIMIT 30
+    `);
+    return rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      seriesTitle: r.series_title,
+      seasonNumber: r.season_number,
+      episodeNumber: r.episode_number,
+      poster: r.poster,
+      status: r.status === "accepted" ? "accepted" : "refused",
+      message: r.review_message,
+      reviewedAt: r.reviewed_at,
+      identityId: r.studio_id ?? r.artist_id,
+    }));
+  } catch (e) {
+    if (!isMissingColumn(e)) throw e;
+    return [];
   }
 }
 

@@ -7,6 +7,7 @@ import {
   getPortfolioUrl,
   getCategories,
   getCreatorStats,
+  getReviewedSubmissions,
   getFilmEngagement,
   getFilmsByArtist,
   getFilmsByStudio,
@@ -38,11 +39,12 @@ export default async function MonEspacePage({
   if (!user) redirect("/connexion");
   const { profil, proposer } = await searchParams;
 
-  const [identities, existingCategories, pending, owned] = await Promise.all([
+  const [identities, existingCategories, pending, owned, reviewed] = await Promise.all([
     getUserIdentities(user.id),
     getCategories(),
     getPendingSubmissionsWithRelease(user.id),
     getStudiosOwnedBy(user.id),
+    getReviewedSubmissions(user.id),
   ]);
   const ownedIds = new Set(owned.map((s) => s.id));
   const categories = mergeCategories(existingCategories);
@@ -100,6 +102,7 @@ export default async function MonEspacePage({
         categories={categories}
         initialIdentityId={profil ?? identities[0].id}
         pending={pending}
+        reviewed={reviewed}
         openProposal={proposer === "1"}
       />
     </main>

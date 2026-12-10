@@ -121,3 +121,12 @@ export function describeReleaseRequest(r: ReleaseRequest): string {
   }
   return "Dès l'acceptation";
 }
+
+// The team's message to the creator when answering a proposal.
+export const REVIEW_MESSAGE_MAX_LENGTH = 1000;
+
+export function reviewMessageProblem(message: string | null | undefined): string | null {
+  return (message ?? "").trim().length > REVIEW_MESSAGE_MAX_LENGTH
+    ? `Le message est trop long (${REVIEW_MESSAGE_MAX_LENGTH} caractères maximum).`
+    : null;
+}

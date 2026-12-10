@@ -64,25 +64,33 @@ const errorOf = (e: unknown): RequestActionResult => ({
 export async function acceptFilmSubmissionAction(
   id: string,
   identityId: string,
-  isStudio: boolean
+  isStudio: boolean,
+  message?: string
 ): Promise<RequestActionResult> {
   await requireAdmin();
   try {
-    await acceptFilmSubmission(id, { id: identityId, isStudio });
+    await acceptFilmSubmission(id, { id: identityId, isStudio }, message);
   } catch (e) {
     return errorOf(e);
   }
   revalidatePath("/admin/demandes");
   revalidatePath("/admin/films");
+  revalidatePath("/mon-espace");
   revalidatePath("/admin", "layout");
   return {};
 }
 
-export async function refuseFilmSubmissionAction(id: string) {
+export async function refuseFilmSubmissionAction(id: string, message?: string): Promise<RequestActionResult> {
   await requireAdmin();
-  await refuseFilmSubmission(id);
+  try {
+    await refuseFilmSubmission(id, message);
+  } catch (e) {
+    return errorOf(e);
+  }
   revalidatePath("/admin/demandes");
   revalidatePath("/admin", "layout");
+  revalidatePath("/mon-espace");
+  return {};
 }
 
 function readArtistSubmissionInput(formData: FormData): ArtistSubmissionInput {

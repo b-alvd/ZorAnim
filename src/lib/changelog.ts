@@ -7,6 +7,13 @@ export type ChangelogEntry = {
 // Newest first. Keep entries short and user-facing, not commit-by-commit.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.1.0",
+    date: "10 décembre 2026",
+    changes: [
+      "Réponses de l'équipe : quand l'équipe accepte ou refuse une proposition, elle peut t'écrire un message, par exemple pour expliquer ce qu'il faut corriger. Tu le retrouves dans ton Espace créateur, avec un bouton pour reproposer.",
+    ],
+  },
+  {
     version: "1.0.1",
     date: "10 décembre 2026",
     changes: [

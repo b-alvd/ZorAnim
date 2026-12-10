@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import type { Artist, Film } from "@/data/types";
-import type { CreatorStats, PendingSubmission, StudioCreditMember } from "@/db/queries";
+import type { CreatorStats, PendingSubmission, ReviewedSubmission, StudioCreditMember } from "@/db/queries";
 import { describeReleaseRequest } from "@/lib/release-request";
 import IdentitySection from "./IdentitySection";
 import ProposeDialog, { presetKey, type ProposePreset } from "./ProposeDialog";
@@ -36,7 +36,10 @@ function countContents(films: Film[]) {
 
 function formatSentDate(createdAt: string) {
   const iso = createdAt.includes("T") ? createdAt : `${createdAt.replace(" ", "T")}Z`;
-  return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
+  // "1 décembre" → "1er décembre".
+  return new Date(iso)
+    .toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" })
+    .replace(/^1 /, "1er ");
 }
 
 // Proposals of the active profile still waiting for the team.
@@ -74,6 +77,60 @@ function PendingList({ items }: { items: PendingSubmission[] }) {
   );
 }
 
+// The team's answers to the profile's proposals (last 60 days): every
+// refusal, and acceptances that came with a message.
+function RepliesList({ items, onPropose }: { items: ReviewedSubmission[]; onPropose: () => void }) {
+  if (items.length === 0) return null;
+  return (
+    <section className={proposeStyles.pending}>
+      <div className={proposeStyles.pendingHead}>
+        <h3 className={proposeStyles.pendingTitle}>Réponses de l&apos;équipe</h3>
+        <span className={`${proposeStyles.pendingCount} ${proposeStyles.replyCount}`}>{items.length}</span>
+      </div>
+      <div className={proposeStyles.pendingList}>
+        {items.map((s) => {
+          const refused = s.status === "refused";
+          return (
+            <article key={s.id} className={proposeStyles.reply}>
+              <div className={proposeStyles.replyThumb}>
+                {s.poster && <Image src={s.poster} alt="" fill sizes="128px" unoptimized />}
+              </div>
+              <div className={proposeStyles.replyBody}>
+                <div className={proposeStyles.replyHead}>
+                  <div className={proposeStyles.replyTitleLine}>
+                    <span className={proposeStyles.replyTitle}>
+                      {s.seriesTitle
+                        ? `${s.seriesTitle} · S${s.seasonNumber ?? 1}E${s.episodeNumber ?? 1} · ${s.title}`
+                        : s.title}
+                    </span>
+                    <span className={refused ? proposeStyles.refusedBadge : proposeStyles.acceptedBadge}>
+                      {refused ? "Refusée" : "Acceptée"}
+                    </span>
+                  </div>
+                  {refused && (
+                    <button type="button" className={proposeStyles.reproposeBtn} onClick={onPropose}>
+                      Reproposer
+                    </button>
+                  )}
+                </div>
+                <span className={proposeStyles.replyDate}>Réponse du {formatSentDate(s.reviewedAt)}</span>
+                {s.message ? (
+                  <blockquote className={proposeStyles.replyMessage}>
+                    <span className={proposeStyles.replyFrom}>Message de l&apos;équipe</span>
+                    {s.message}
+                  </blockquote>
+                ) : (
+                  <p className={proposeStyles.replyNone}>L&apos;équipe n&apos;a pas laissé de message.</p>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 // Switches between the creator's identities (personal artist profile and
 // studios). The selection is mirrored in ?profil= so links can target one.
 // Also holds the "Proposer un contenu" window (opened by ?proposer=1).
@@ -83,6 +140,7 @@ export default function CreatorSpace({
   categories,
   initialIdentityId,
   pending,
+  reviewed,
   openProposal,
 }: {
   data: IdentityData[];
@@ -90,6 +148,7 @@ export default function CreatorSpace({
   categories: string[];
   initialIdentityId: string;
   pending: PendingSubmission[];
+  reviewed: ReviewedSubmission[];
   openProposal: boolean;
 }) {
   const [activeId, setActiveId] = useState(
@@ -105,6 +164,10 @@ export default function CreatorSpace({
   };
   const active = data.find((d) => d.identity.id === activeId) ?? data[0];
   const activePending = pending.filter((s) => (s.studioId ?? s.artistId) === active.identity.id);
+  // An answer without profile (deleted since) shows on the first one.
+  const activeReplies = reviewed.filter((s) =>
+    s.identityId ? s.identityId === active.identity.id : active.identity.id === data[0].identity.id
+  );
   const pendingAnnouncementIds = pending
     .map((s) => s.releaseRequest.replacesId)
     .filter((id): id is string => !!id);
@@ -175,7 +238,12 @@ export default function CreatorSpace({
         identities={identities}
         categories={categories}
         onPropose={(next) => openPropose(next ?? null)}
-        pendingSlot={<PendingList items={activePending} />}
+        pendingSlot={
+          <>
+            <RepliesList items={activeReplies} onPropose={() => openPropose()} />
+            <PendingList items={activePending} />
+          </>
+        }
         pendingAnnouncementIds={pendingAnnouncementIds}
       />
 

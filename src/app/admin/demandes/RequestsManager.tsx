@@ -20,7 +20,7 @@ import {
 import { Avatar, CheckIcon, ConfirmButton, CrossIcon, formatAgo, formatDay } from "../inbox-parts";
 import { plural } from "../ContentList";
 import type { Artist } from "@/data/types";
-import { describeReleaseRequest } from "@/lib/release-request";
+import { describeReleaseRequest, REVIEW_MESSAGE_MAX_LENGTH } from "@/lib/release-request";
 import type { AdminArtistRequest, AdminBanAppeal, AdminFilmRequest } from "@/db/queries";
 import shared from "../shared.module.css";
 import list from "../films/films.module.css";
@@ -70,6 +70,36 @@ function filmLabel(s: AdminFilmRequest) {
   return `${s.seriesTitle} · S${s.seasonNumber ?? 1}E${s.episodeNumber ?? 1} « ${s.title} »`;
 }
 
+// The team's message to the creator, sent with the decision.
+function ReplyField({
+  value,
+  onChange,
+  label,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  placeholder: string;
+}) {
+  const length = value.trim().length;
+  return (
+    <div className={shared.field} style={{ marginBottom: 20 }}>
+      <label>{label}</label>
+      <textarea
+        rows={4}
+        value={value}
+        maxLength={REVIEW_MESSAGE_MAX_LENGTH}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <span className={`${styles.replyCount} ${length >= REVIEW_MESSAGE_MAX_LENGTH ? styles.replyCountFull : ""}`}>
+        {length} / {REVIEW_MESSAGE_MAX_LENGTH}
+      </span>
+    </div>
+  );
+}
+
 function FilmRequest({
   request,
   now,
@@ -84,6 +114,8 @@ function FilmRequest({
   const s = request.data;
   const [editOpen, setEditOpen] = useState(false);
   const [acceptOpen, setAcceptOpen] = useState(false);
+  const [refuseOpen, setRefuseOpen] = useState(false);
+  const [reply, setReply] = useState("");
   const [identityId, setIdentityId] = useState(s.artistId ?? s.studioId ?? identities[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
@@ -141,6 +173,12 @@ function FilmRequest({
           <p className={styles.body}>{s.releaseRequest.note}</p>
         </div>
       )}
+      {s.reviewMessage && (
+        <div className={`${styles.quote} ${styles.quoteTeam}`}>
+          <span className={styles.quoteLabel}>Réponse de l&apos;équipe</span>
+          <p className={styles.body}>{s.reviewMessage}</p>
+        </div>
+      )}
 
       <div className={styles.footer}>
         <div className={styles.footerInfo}>
@@ -177,16 +215,17 @@ function FilmRequest({
               {CheckIcon}
               Accepter
             </button>
-            <ConfirmButton
-              label="Refuser"
-              icon={CrossIcon}
+            <button
+              type="button"
               className={`${styles.btn} ${styles.btnDanger}`}
-              title="Refuser la demande"
-              text={`Refuser « ${s.title} » ? Le contenu ne sera pas ajouté, et la personne sera prévenue.`}
-              confirmLabel="Refuser"
-              danger
-              action={() => refuseFilmSubmissionAction(s.id)}
-            />
+              onClick={() => {
+                setError(null);
+                setRefuseOpen(true);
+              }}
+            >
+              {CrossIcon}
+              Refuser
+            </button>
           </div>
         )}
       </div>
@@ -224,6 +263,12 @@ function FilmRequest({
             onChange={(label) => setIdentityId(identities.find((a) => identityLabel(a) === label)?.id ?? "")}
           />
         </div>
+        <ReplyField
+          label={`Message pour ${s.artistName} (facultatif)`}
+          placeholder="Un mot d'encouragement, une remarque pour la suite…"
+          value={reply}
+          onChange={setReply}
+        />
         {error && <p className={styles.error}>{error}</p>}
         <div className={shared.confirmActions}>
           <button type="button" className={shared.cancelBtn} onClick={() => setAcceptOpen(false)} disabled={isPending}>
@@ -235,13 +280,44 @@ function FilmRequest({
             disabled={isPending || !selected}
             onClick={() =>
               startTransition(async () => {
-                const result = await acceptFilmSubmissionAction(s.id, identityId, selected?.isStudio ?? false);
+                const result = await acceptFilmSubmissionAction(s.id, identityId, selected?.isStudio ?? false, reply);
                 if (result.error) setError(result.error);
                 else setAcceptOpen(false);
               })
             }
           >
             {isPending ? "…" : "Accepter et ajouter"}
+          </button>
+        </div>
+      </Modal>
+      <Modal open={refuseOpen} onClose={() => setRefuseOpen(false)} title={`Refuser « ${s.title} »`}>
+        <p className={shared.confirmText}>
+          Le contenu ne sera pas ajouté. {s.artistName} sera prévenu et verra ton message dans son Espace créateur.
+        </p>
+        <ReplyField
+          label="Pourquoi ? (facultatif, mais ça aide à reproposer)"
+          placeholder="Ex. : la vidéo coupe à 2:14, peux-tu renvoyer un fichier complet ?"
+          value={reply}
+          onChange={setReply}
+        />
+        {error && <p className={styles.error}>{error}</p>}
+        <div className={shared.confirmActions}>
+          <button type="button" className={shared.cancelBtn} onClick={() => setRefuseOpen(false)} disabled={isPending}>
+            Annuler
+          </button>
+          <button
+            type="button"
+            className={shared.confirmDeleteBtn}
+            disabled={isPending}
+            onClick={() =>
+              startTransition(async () => {
+                const result = await refuseFilmSubmissionAction(s.id, reply);
+                if (result.error) setError(result.error);
+                else setRefuseOpen(false);
+              })
+            }
+          >
+            {isPending ? "…" : "Refuser"}
           </button>
         </div>
       </Modal>
