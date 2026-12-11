@@ -18,6 +18,7 @@ import {
   type FilmInput,
   type TrailerInput,
 } from "@/db/queries";
+import { tidyR2VideosLater } from "@/lib/r2Organize";
 
 function readDateTimeLocal(formData: FormData, name: string): string | null {
   const raw = String(formData.get(name) ?? "").trim();
@@ -78,6 +79,8 @@ function readTrailers(formData: FormData): TrailerInput[] | null {
 }
 
 export async function createFilmAction(formData: FormData) {
+  // Files the videos on R2 by creator and project, after the response.
+  tidyR2VideosLater();
   await requireAdmin();
   const id = await createFilm(readFilmInput(formData));
   const trailers = readTrailers(formData);
@@ -87,6 +90,8 @@ export async function createFilmAction(formData: FormData) {
 }
 
 export async function updateFilmAction(id: string, formData: FormData) {
+  // Files the videos on R2 by creator and project, after the response.
+  tidyR2VideosLater();
   await requireAdmin();
   const trailers = readTrailers(formData);
   // Trailers first: if that fails (e.g. migration not run yet) the film is
@@ -122,6 +127,8 @@ export async function updateSeriesAction(
     announcement?: { poster: string; year: number } | null;
   }
 ): Promise<{ error?: string }> {
+  // Files the videos on R2 by creator and project, after the response.
+  tidyR2VideosLater();
   await requireAdmin();
   const seriesTitle = input.seriesTitle.trim();
   if (!seriesTitle) return { error: "Le titre de la série est requis." };
@@ -196,6 +203,8 @@ export async function createSeriesAction(input: {
   // Fiche shown in "Bientôt" while the series has no episode yet.
   announcement?: { poster: string; year: number } | null;
 }) {
+  // Files the videos on R2 by creator and project, after the response.
+  tidyR2VideosLater();
   await requireAdmin();
   const seriesTitle = input.seriesTitle.trim();
   if (!seriesTitle) throw new Error("Le titre de la série est requis.");

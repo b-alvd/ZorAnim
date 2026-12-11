@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { createUploadSignature } from "@/lib/storage";
-import { presignPut, publicUrlFor, r2Config } from "@/lib/r2";
+import { presignPut, publicUrlFor, r2Config, readableName } from "@/lib/r2";
+import { UPLOADS_PREFIX } from "@/lib/r2Organize";
 import { isRateLimited } from "@/lib/rateLimit";
 
 const VIDEO_TYPES: Record<string, string> = {
@@ -25,13 +26,16 @@ export async function POST(request: Request) {
   const isVideo = new URL(request.url).searchParams.get("kind") === "video";
   const r2 = isVideo ? r2Config() : null;
   if (r2) {
-    const body = (await request.json().catch(() => null)) as { type?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { type?: unknown; name?: unknown } | null;
     const type = typeof body?.type === "string" ? body.type : "";
     const ext = VIDEO_TYPES[type];
     if (!ext) {
       return NextResponse.json({ error: "Format non pris en charge (MP4, WebM ou MOV)." }, { status: 400 });
     }
-    const key = `videos/${user.id}/${randomUUID()}.${ext}`;
+    // Readable in the R2 dashboard: "Nouveaux envois/<who>/<file> - abc123.mp4".
+    // Filed under its creator and project once saved (lib/r2Organize).
+    const original = typeof body?.name === "string" ? body.name.replace(/\.[a-z0-9]+$/i, "") : "";
+    const key = `${UPLOADS_PREFIX}${readableName(user.name, user.id)}/${readableName(original, "Vidéo")} - ${randomUUID().slice(0, 8)}.${ext}`;
     return NextResponse.json({
       provider: "r2",
       uploadUrl: await presignPut(r2, key),

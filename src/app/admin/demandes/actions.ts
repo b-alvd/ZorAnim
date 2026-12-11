@@ -16,6 +16,7 @@ import {
   type FilmSubmissionInput,
 } from "@/db/queries";
 import { parseReleaseRequest, validateReleaseRequest } from "@/lib/release-request";
+import { tidyR2VideosLater } from "@/lib/r2Organize";
 
 function readFilmSubmissionInput(formData: FormData): FilmSubmissionInput {
   return {
@@ -35,6 +36,8 @@ function readFilmSubmissionInput(formData: FormData): FilmSubmissionInput {
 // The admin can change everything the creator asked for, release included.
 // Returned rather than thrown: Next.js hides thrown messages in production.
 export async function updateFilmSubmissionAction(id: string, formData: FormData): Promise<RequestActionResult> {
+  // Files the videos on R2 by creator and project, after the response.
+  tidyR2VideosLater();
   await requireAdmin();
   try {
     const raw = formData.get("releaseRequest");
@@ -67,6 +70,8 @@ export async function acceptFilmSubmissionAction(
   isStudio: boolean,
   message?: string
 ): Promise<RequestActionResult> {
+  // Files the videos on R2 by creator and project, after the response.
+  tidyR2VideosLater();
   await requireAdmin();
   try {
     await acceptFilmSubmission(id, { id: identityId, isStudio }, message);

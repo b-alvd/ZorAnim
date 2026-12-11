@@ -17,6 +17,7 @@ import {
   type ReleaseRequest,
   type ReleaseTrailer,
 } from "@/lib/release-request";
+import { tidyR2VideosLater } from "@/lib/r2Organize";
 
 // Errors are returned rather than thrown: Next.js hides thrown messages in
 // production, and these ones are meant for the creator.
@@ -89,6 +90,8 @@ async function createAll(entries: { input: FilmSubmissionInput; release: Release
 }
 
 export async function proposeFilmAction(proposal: FilmProposal): Promise<SubmitResult> {
+  // Files the videos on R2 by creator and project, after the response.
+  tidyR2VideosLater();
   const who = await resolveIdentity(proposal.identityId);
   if ("error" in who) return { error: who.error };
   const release = parseReleaseRequest({ ...proposal.release, replacesId: proposal.replacesAnnouncementId ?? null });
@@ -134,6 +137,8 @@ export async function proposeFilmAction(proposal: FilmProposal): Promise<SubmitR
 }
 
 export async function proposeSeriesAction(proposal: SeriesProposal): Promise<SubmitResult> {
+  // Files the videos on R2 by creator and project, after the response.
+  tidyR2VideosLater();
   const who = await resolveIdentity(proposal.identityId);
   if ("error" in who) return { error: who.error };
   const seriesTitle = proposal.seriesTitle.trim();

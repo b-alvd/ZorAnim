@@ -22,6 +22,7 @@ import {
   type FilmInput,
 } from "@/db/queries";
 import type { ProjectCredit } from "@/lib/release-request";
+import { tidyR2VideosLater } from "@/lib/r2Organize";
 
 // Errors are returned rather than thrown: Next.js hides thrown messages in
 // production, and these ones are meant for the creator.
@@ -114,6 +115,8 @@ export async function updateOwnFilmAction(
   filmId: string,
   formData: FormData
 ): Promise<CreatorActionResult> {
+  // Files the videos on R2 by creator and project, after the response.
+  tidyR2VideosLater();
   return run(async (userId) => {
     const film = await assertOwnsFilm(userId, filmId);
     const input = readFilmInput(formData, identityId);
@@ -138,6 +141,8 @@ export async function updateOwnSeriesAction(
   oldSeriesTitle: string,
   input: { seriesTitle: string; rating: string; category: string; synopsis: string }
 ): Promise<CreatorActionResult> {
+  // Files the videos on R2 by creator and project, after the response.
+  tidyR2VideosLater();
   return run(async (userId) => {
     if (!input.seriesTitle.trim()) throw new Error("Le titre de la série est requis.");
     await assertOwnsIdentity(userId, identityId);

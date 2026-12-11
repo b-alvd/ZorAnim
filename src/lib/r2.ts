@@ -75,3 +75,43 @@ export async function objectExists(cfg: R2Config, key: string): Promise<boolean>
   const res = await client(cfg).fetch(apiUrl(cfg, key), { method: "HEAD" });
   return res.ok;
 }
+
+// Key of an object from its public address (null when it isn't on this bucket).
+export function keyFromPublicUrl(cfg: R2Config, url: string): string | null {
+  const prefix = `${cfg.publicUrl}/`;
+  if (!url.startsWith(prefix)) return null;
+  return url
+    .slice(prefix.length)
+    .split("?")[0]
+    .split("/")
+    .map((part) => decodeURIComponent(part))
+    .join("/");
+}
+
+// Copies an object inside the bucket (R2 has no rename: copy, then delete).
+export async function copyObject(cfg: R2Config, fromKey: string, toKey: string): Promise<void> {
+  const res = await client(cfg).fetch(apiUrl(cfg, toKey), {
+    method: "PUT",
+    headers: { "x-amz-copy-source": `/${cfg.bucket}/${encodeKey(fromKey)}` },
+  });
+  if (!res.ok) throw new Error(`R2 copie ${res.status}: ${(await res.text()).slice(0, 200)}`);
+}
+
+export async function deleteObject(cfg: R2Config, key: string): Promise<void> {
+  const res = await client(cfg).fetch(apiUrl(cfg, key), { method: "DELETE" });
+  if (!res.ok && res.status !== 404) throw new Error(`R2 suppression ${res.status}`);
+}
+
+// A file or folder name that reads well in the R2 dashboard: accents and
+// spaces kept, only the characters that break paths replaced.
+export function readableName(value: string, fallback = "Sans titre"): string {
+  const clean = value
+    .normalize("NFC")
+    .replace(/[\u0000-\u001f/\\:*?"<>|]+/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[. ]+$/, "")
+    .slice(0, 80)
+    .trim();
+  return clean || fallback;
+}

@@ -171,7 +171,7 @@ export default function FileUpload({
       const signRes = await fetch(`/api/upload${kind === "video" ? "?kind=video" : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: file.type }),
+        body: JSON.stringify({ type: file.type, name: file.name }),
       });
       const signed = await signRes.json();
       if (!signRes.ok) {

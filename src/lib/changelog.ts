@@ -7,11 +7,18 @@ export type ChangelogEntry = {
 // Newest first. Keep entries short and user-facing, not commit-by-commit.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.1.1",
+    date: "11 décembre 2026",
+    changes: [
+      "Les vidéos ont déménagé vers un nouvel hébergement, plus fiable et sans limite de visionnages.",
+      "Lecteur : un menu Réglages pour changer la vitesse de lecture, de 0,5× à 2×. La lecture automatique repart avec le son.",
+      "« Ajoutés récemment » ne montre plus que les contenus sortis ces 30 derniers jours. Un nouvel épisode fait revenir sa série.",
+    ],
+  },
+  {
     version: "1.1.0",
     date: "10 décembre 2026",
     changes: [
-      "Lecture en qualité adaptative : la vidéo s'ajuste à ta connexion, pour démarrer plus vite et éviter les coupures.",
-      "Lecteur : un menu Réglages pour choisir la qualité et la vitesse de lecture.",
       "Crédits détaillés : indique qui a fait quoi sur chaque film ou série, avec plusieurs rôles par personne. Ils s'affichent sur la fiche, avec un lien vers la page des artistes.",
       "Réponses de l'équipe : un message quand ta proposition est acceptée ou refusée, à retrouver dans ton Espace créateur avec un bouton pour reproposer.",
     ],
