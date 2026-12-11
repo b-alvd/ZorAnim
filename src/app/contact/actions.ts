@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createContactMessage } from "@/db/queries";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { alertStaff } from "@/lib/email/deliver";
 
 // Kept in sync with MAX_LENGTH in ContactForm.tsx ("use server" files may only export functions).
 const MAX_MESSAGE_LENGTH = 3000;
@@ -17,6 +18,17 @@ export async function submitContactAction(input: { subject: string; message: str
   if (message.length > MAX_MESSAGE_LENGTH) return { error: `Ton message dépasse ${MAX_MESSAGE_LENGTH} caractères.` };
 
   await createContactMessage({ userId: user.id, name: user.name, email: user.email, subject: input.subject, message });
+  alertStaff(
+    {
+      subject: `Nouveau message : ${input.subject}`,
+      title: "Nouveau message",
+      lead: `${user.name} a écrit à l'équipe (${input.subject}).`,
+      quote: { label: "Son message", text: message },
+      link: "/admin/messages",
+      cta: "Répondre",
+    },
+    user.id,
+  );
   revalidatePath("/profil");
   revalidatePath("/admin", "layout");
   return {};

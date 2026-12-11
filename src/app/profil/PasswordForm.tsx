@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import PasswordField from "@/components/PasswordField/PasswordField";
 import PasswordChecklist from "@/components/PasswordChecklist/PasswordChecklist";
 import styles from "./settings.module.css";
@@ -47,6 +48,9 @@ export default function PasswordForm() {
         className={styles.input}
         placeholder="Mot de passe actuel"
       />
+      <Link href="/mot-de-passe-oublie" className={styles.forgotLink}>
+        Mot de passe oublié ?
+      </Link>
       <PasswordField
         value={newPassword}
         onChange={setNewPassword}

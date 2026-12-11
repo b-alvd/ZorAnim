@@ -21,6 +21,7 @@ import {
 } from "@/db/queries";
 import { SITE, SITE_URL, seo, siteJsonLd } from "@/lib/seo";
 import "./globals.css";
+import { processRemindersSoon } from "@/lib/reminders";
 
 const montserrat = Montserrat({
   variable: "--font-montserrat",
@@ -42,6 +43,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const [user, settings] = await Promise.all([getCurrentUser(), getSiteSettings()]);
+  // "Me prévenir": sends what became due, once the page is out (throttled).
+  processRemindersSoon();
   const [notifications, unreadCount] = user
     ? await Promise.all([getNotifications(user.id, 10), getUnreadNotificationCount(user.id)])
     : [[], 0];

@@ -91,7 +91,12 @@ export const PAGES = {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+// NEXT_PUBLIC_SITE_URL when set; else, on Vercel, the production address
+// (also what emails link to, so they never point at localhost).
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")
+).replace(/\/$/, "");
 
 export function fullTitle(title: string): string {
   return `${title} | ${SITE.name}`;

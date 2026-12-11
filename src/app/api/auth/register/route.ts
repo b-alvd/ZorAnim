@@ -8,6 +8,7 @@ import { createSession } from "@/lib/auth/session";
 import { setSessionCookie } from "@/lib/auth/cookies";
 import { isValidEmail, isValidPassword, PASSWORD_REQUIREMENTS } from "@/lib/auth/validate";
 import { getClientIp, isRateLimited } from "@/lib/rateLimit";
+import { sendWelcomeEmail } from "@/lib/email/account";
 
 export async function POST(request: Request) {
   if (isRateLimited(`register:${getClientIp(request)}`, 5, 15 * 60 * 1000)) {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
 
   const session = await createSession(user.id);
   await setSessionCookie(session.id, session.expiresAt);
+  sendWelcomeEmail(user.email, user.name);
 
   return NextResponse.json({ user }, { status: 201 });
 }

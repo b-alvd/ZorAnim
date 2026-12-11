@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { isValidPassword, PASSWORD_REQUIREMENTS } from "@/lib/auth/validate";
 import { isRateLimited } from "@/lib/rateLimit";
+import { sendPasswordChangedEmail } from "@/lib/email/account";
 
 export async function PATCH(request: Request) {
   const user = await getCurrentUser();
@@ -44,6 +45,7 @@ export async function PATCH(request: Request) {
 
   const passwordHash = await hashPassword(newPassword);
   await db.update(users).set({ passwordHash, mustChangePassword: false }).where(eq(users.id, user.id));
+  sendPasswordChangedEmail(fullUser.email, fullUser.name);
 
   return NextResponse.json({ ok: true });
 }

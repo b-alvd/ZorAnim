@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Film } from "@/data/types";
 import { getPremiereLiveClock, pickFeaturedPremiere } from "@/lib/premiere";
+import ReminderButton from "@/components/ReminderButton/ReminderButton";
 import styles from "./PremiereBanner.module.css";
 
 function pad(n: number) {
@@ -45,8 +46,17 @@ function subscribeClock(listener: () => void) {
 }
 
 // `hero`: shown at the very top of the home page, in place of the carousel,
-// at full height.
-export default function PremiereBanner({ films, hero = false }: { films: Film[]; hero?: boolean }) {
+// at full height. `reminder`: the member's "Me prévenir" on the featured
+// premiere (`onKey`: its project key when already set).
+export default function PremiereBanner({
+  films,
+  hero = false,
+  reminder = { loggedIn: false, onKey: null },
+}: {
+  films: Film[];
+  hero?: boolean;
+  reminder?: { loggedIn: boolean; onKey: string | null };
+}) {
   const now = useSyncExternalStore(subscribeClock, () => clockNow, () => null);
   const isClient = now !== null;
   // Viewer count of the live premiere, tagged with its film so a count from
@@ -123,7 +133,7 @@ export default function PremiereBanner({ films, hero = false }: { films: Film[];
     );
 
     return (
-      <ImageBanner image={bannerImage} href={href} phase={phase} hero={hero}>
+      <ImageBanner image={bannerImage} href={href} label={title} phase={phase} hero={hero}>
         <div className={`${styles.content} ${styles.heroContent}`}>
           <span className={`${styles.heroKicker} ${styles.heroKickerLive}`}>
             <span className={styles.liveDot} />
@@ -161,6 +171,7 @@ export default function PremiereBanner({ films, hero = false }: { films: Film[];
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
   const href = `/watch/${film.id}`;
+  const projectKey = film.seriesTitle ?? film.id;
   const label = phase === "upcoming" ? "Avant-première à venir" : "SORTIE";
 
   if (!bannerImage) {
@@ -221,7 +232,7 @@ export default function PremiereBanner({ films, hero = false }: { films: Film[];
   // Laid out like the home page carousel, on the home page (hero) as on the
   // visitors landing page.
   return (
-    <ImageBanner image={bannerImage} href={href} phase={phase} hero={hero}>
+    <ImageBanner image={bannerImage} href={href} label={title} phase={phase} hero={hero}>
       <div className={`${styles.content} ${styles.heroContent}`}>
         <span className={styles.heroKicker}>{phase === "upcoming" ? "Avant-première" : "Sortie officielle"}</span>
         <TitleTag className={styles.heroTitle}>{title}</TitleTag>
@@ -233,13 +244,27 @@ export default function PremiereBanner({ films, hero = false }: { films: Film[];
             {countdown}
           </div>
         )}
-        <span className={styles.cta}>
-          Rejoindre la salle d&apos;attente
-          <svg className={styles.ctaArrow} viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M5 12h14" />
-            <path d="M13 6l6 6-6 6" />
-          </svg>
-        </span>
+        <div className={styles.actions}>
+          <span className={styles.cta}>
+            Rejoindre la salle d&apos;attente
+            <svg className={styles.ctaArrow} viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M5 12h14" />
+              <path d="M13 6l6 6-6 6" />
+            </svg>
+          </span>
+          {/* Above the banner's link: a click here sets the reminder instead
+              of opening the waiting room. */}
+          <span className={styles.reminderSlot}>
+            <ReminderButton
+              key={projectKey}
+              projectKey={projectKey}
+              initialOn={reminder.onKey === projectKey}
+              loggedIn={reminder.loggedIn}
+              label={phase === "upcoming" ? "Me prévenir au début du direct" : "Me prévenir à la sortie"}
+              variant="hero"
+            />
+          </span>
+        </div>
       </div>
     </ImageBanner>
   );
@@ -264,24 +289,30 @@ function HeroMeta({ items }: { items: (string | null | undefined | false)[] }) {
 // picture's own proportions -- never squeezed into a fixed strip. Only an
 // image taller than the height cap gets trimmed, top and bottom, so it always
 // spans the full width.
+// The whole banner opens the content, through a link stretched over it (not
+// a link around it: a button inside a link is invalid HTML). The overlay lets
+// clicks through, except on its own buttons.
 function ImageBanner({
   image,
   href,
+  label,
   phase,
   hero,
   children,
 }: {
   image: string;
   href: string;
+  label: string;
   phase: string;
   hero: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <Link href={href} className={`${styles.imageWrap} ${hero ? styles.imageWrapHero : ""}`}>
+    <div className={`${styles.imageWrap} ${hero ? styles.imageWrapHero : ""}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={image} alt="" className={styles.image} />
       <span className={styles.shade} aria-hidden />
+      <Link href={href} className={styles.stretchedLink} aria-label={label} />
       {/* Keyed on the phase: when the countdown hits zero and the banner
           goes live (or the live ends), the content replays its entrance
           instead of swapping abruptly. The picture stays put, unless the
@@ -289,6 +320,6 @@ function ImageBanner({
       <div key={phase} className={styles.overlay}>
         {children}
       </div>
-    </Link>
+    </div>
   );
 }

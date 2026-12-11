@@ -8,9 +8,17 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
+// Turso is reached over HTTP, with fetch. Next.js can keep fetch answers in
+// its cache: a query must never be answered from there, or the site reads a
+// stale table (a reminder already sent seen again and again, a deletion
+// "done" from a cached answer while the row stays).
+const uncachedFetch = (input: RequestInfo | URL, init?: RequestInit) =>
+  fetch(input, { ...init, cache: "no-store" });
+
 const client = createClient({
   url: process.env.DATABASE_URL,
   authToken: process.env.DATABASE_AUTH_TOKEN,
+  fetch: uncachedFetch,
 });
 
 export const db = drizzle(client, { schema });

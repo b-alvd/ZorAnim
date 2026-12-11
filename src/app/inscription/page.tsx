@@ -88,6 +88,10 @@ export default function InscriptionPage() {
           <button type="submit" className={styles.cta} disabled={loading}>
             {loading ? "Création..." : "Créer mon compte"}
           </button>
+          <p className={styles.notice}>
+            Tu recevras des e-mails liés à ton compte et à tes notifications. Les notifications se
+            coupent à tout moment dans ton profil. <Link href="/confidentialite#emails">En savoir plus</Link>
+          </p>
         </form>
 
         <p className={styles.switch}>

@@ -18,6 +18,7 @@ import Dropdown from "@/components/Dropdown/Dropdown";
 import { formatEpisodeLabel, formatEpisodeTag, isReleased } from "@/lib/series";
 import { getPremiereUnlockAt } from "@/lib/premiere";
 import CommentItem from "./CommentItem";
+import ReminderButton from "@/components/ReminderButton/ReminderButton";
 import { clearFilmSheets, forgetFilmSheet, loadFilmSheet } from "./sheetCache";
 import { groupCredits, type ProjectCredit } from "@/lib/release-request";
 import styles from "./FilmModal.module.css";
@@ -68,6 +69,9 @@ export default function FilmModal({
   const [watchedEpisodeIds, setWatchedEpisodeIds] = useState<Set<string>>(new Set());
   // Detailed credits of the film or series (loaded with the sheet it was opened on).
   const [credits, setCredits] = useState<ProjectCredit[]>([]);
+  // "Me prévenir" already set for the project (loaded with the root sheet).
+  const [reminder, setReminder] = useState(false);
+  const [sheetLoaded, setSheetLoaded] = useState(false);
   const [selectedSeason, setSelectedSeason] = useState<string>(seasonOptionFor(film));
 
   useEffect(() => {
@@ -90,7 +94,11 @@ export default function FilmModal({
         setCanModerate(data.canModerate);
         setCreatorUserIds(data.creatorUserIds);
         setFavorite(data.isFavorite);
-        if (isRoot) setCredits(data.credits);
+        if (isRoot) {
+          setCredits(data.credits);
+          setReminder(data.reminder);
+          setSheetLoaded(true);
+        }
         if (data.episodes) {
           setEpisodes(data.episodes);
           setWatchedEpisodeIds(new Set(data.watchedEpisodeIds));
@@ -314,6 +322,16 @@ export default function FilmModal({
                 </svg>
                 Sortie le {formatWhen(playUnlockAt)}
               </span>
+            )}
+            {/* Something still to come: the content itself, or the series'
+                next episode. Shown once the sheet knows who is looking. */}
+            {sheetLoaded && (!playReleased || nextEpisode) && (
+              <ReminderButton
+                projectKey={film.seriesTitle ?? film.id}
+                initialOn={reminder}
+                loggedIn={!!currentUserId}
+                label={playReleased ? "Me prévenir du prochain épisode" : "Me prévenir"}
+              />
             )}
             {activeFilm.trailers.length > 0 && (
               <Link

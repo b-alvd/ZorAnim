@@ -110,3 +110,40 @@
 .switch a:hover {
   text-decoration: underline;
 }
+
+.forgot {
+  align-self: flex-end;
+  margin-top: -0.4rem;
+  font-size: 0.82rem;
+  color: #a8a8a8;
+  text-decoration: none;
+}
+
+.forgot:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+a.cta {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+
+/* Under the sign-up button: what emails to expect. */
+.notice {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: #8f8f8f;
+  text-align: center;
+}
+
+.notice a {
+  color: #c8c8c8;
+  text-decoration: underline;
+}
+
+.notice a:hover {
+  color: #fff;
+}

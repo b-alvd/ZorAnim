@@ -64,6 +64,9 @@ export default function ConnexionPage() {
               placeholder="••••••••"
             />
           </label>
+          <Link href="/mot-de-passe-oublie" className={styles.forgot}>
+            Mot de passe oublié ?
+          </Link>
 
           {error && <p className={styles.error}>{error}</p>}
 

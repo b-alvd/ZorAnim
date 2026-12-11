@@ -27,6 +27,13 @@ import type { Film, Artist, Trailer } from "@/data/types";
 import { formatDuration, isNewActive } from "@/lib/format";
 import { formatEpisodeTag, isReleased, splitComingSoon } from "@/lib/series";
 import { placeholderAvatar } from "@/lib/placeholder";
+import { emailNotifications } from "@/lib/email/deliver";
+import {
+  sendAppealRefusedEmail,
+  sendBannedEmail,
+  sendPasswordResetByStaffEmail,
+  sendUnbannedEmail,
+} from "@/lib/email/account";
 import { seriesRatingSummary } from "@/lib/series-rating";
 import { getPremiereStatus, liveSeconds } from "@/lib/premiere";
 import {
@@ -915,10 +922,21 @@ async function assertNotProtectedUser(id: string): Promise<void> {
 // Staff reset: replaces the password with a temporary one, forces a change at
 // next sign-in, and signs the user out everywhere so the old password (and
 // any session opened with it) stops working immediately.
+// Address and name, for the account emails.
+async function userContact(id: string): Promise<{ email: string; name: string; banned: boolean } | undefined> {
+  const [row] = await db
+    .select({ email: users.email, name: users.name, banned: users.banned })
+    .from(users)
+    .where(eq(users.id, id));
+  return row;
+}
+
 export async function resetUserPassword(id: string, temporaryPasswordHash: string): Promise<void> {
   await assertNotProtectedUser(id);
   await db.update(users).set({ passwordHash: temporaryPasswordHash, mustChangePassword: true }).where(eq(users.id, id));
   await db.delete(sessions).where(eq(sessions.userId, id));
+  const who = await userContact(id);
+  if (who) sendPasswordResetByStaffEmail(who.email, who.name);
 }
 
 export async function updateUserRole(id: string, role: "user" | "admin"): Promise<void> {
@@ -962,10 +980,14 @@ export async function banUser(id: string, reason: string | null): Promise<void> 
   // Sessions are kept alive on purpose: validateSession still resolves them
   // (now flagged banned), so the next request/reload shows the ban page
   // instead of silently logging them out into an anonymous guest.
+  const who = await userContact(id);
+  if (who) sendBannedEmail(who.email, who.name, reason);
 }
 
 export async function unbanUser(id: string): Promise<void> {
+  const before = await userContact(id);
   await db.update(users).set({ banned: false, banReason: null, bannedAt: null }).where(eq(users.id, id));
+  if (before?.banned) sendUnbannedEmail(before.email, before.name);
 }
 
 export type BanAppeal = {
@@ -1096,6 +1118,10 @@ export async function resolveBanAppeal(appealId: string, accept: boolean): Promi
     .where(eq(banAppeals.id, appealId));
 
   if (accept) await unbanUser(appeal.userId);
+  else {
+    const who = await userContact(appeal.userId);
+    if (who) sendAppealRefusedEmail(who.email, who.name);
+  }
 }
 
 export type FilmSubmission = typeof filmSubmissions.$inferSelect;
@@ -1202,7 +1228,8 @@ export async function acceptFilmSubmission(
       submission.userId,
       "film_submission_accepted",
       `« ${name} » a été accepté. ${when}${hasMessage ? " L'équipe t'a laissé un message." : ""}`,
-      "/mon-espace"
+      "/mon-espace",
+      { quote: hasMessage ? reviewMessage : null, image: submission.poster }
     );
   }
   // A notification failure must not undo the acceptance.
@@ -1222,7 +1249,8 @@ export async function refuseFilmSubmission(id: string, reviewMessage?: string | 
       submission.userId,
       "film_submission_refused",
       `« ${name} » n'a pas été accepté.${hasMessage ? " L'équipe t'explique pourquoi dans ton Espace créateur." : ""}`,
-      "/mon-espace"
+      "/mon-espace",
+      { quote: hasMessage ? reviewMessage : null, image: submission.poster }
     );
   }
 }
@@ -1692,7 +1720,8 @@ export async function replyToContactMessage(id: string, reply: string): Promise<
       message.userId,
       "message_reply",
       `L'équipe a répondu à ton message "${message.subject}".`,
-      "/profil"
+      "/profil",
+      { quote: reply }
     );
   }
 }
@@ -2110,20 +2139,25 @@ export async function addComment(
   await db.insert(comments).values({ id: randomUUID(), userId, filmId, body, parentId: parentId ?? null });
 
   const [author] = await db.select({ name: users.name }).from(users).where(eq(users.id, userId));
-  const [film] = await db.select({ title: films.title }).from(films).where(eq(films.id, filmId));
+  const [film] = await db.select({ title: films.title, poster: films.poster }).from(films).where(eq(films.id, filmId));
   const authorName = author?.name ?? "Quelqu'un";
   const link = `/watch/${filmId}`;
 
   if (parentId) {
     const [parent] = await db.select({ userId: comments.userId }).from(comments).where(eq(comments.id, parentId));
     if (parent && parent.userId !== userId) {
-      await createNotification(parent.userId, "comment_reply", `${authorName} a répondu à ton commentaire.`, link);
+      await createNotification(parent.userId, "comment_reply", `${authorName} a répondu à ton commentaire.`, link, {
+        quote: body,
+      });
     }
   } else if (film) {
     const creatorIds = await getFilmCreatorUserIds(filmId);
     for (const creatorId of creatorIds) {
       if (creatorId === userId) continue;
-      await createNotification(creatorId, "new_comment", `${authorName} a commenté "${film.title}".`, link);
+      await createNotification(creatorId, "new_comment", `${authorName} a commenté "${film.title}".`, link, {
+        quote: body,
+        image: film.poster,
+      });
     }
   }
 }
@@ -2386,13 +2420,18 @@ export async function adminSetStudioMemberActive(memberRowId: string): Promise<v
 
 export type Notification = typeof notifications.$inferSelect;
 
+// A site notification, and the email that goes with it (for members who
+// accept that kind of email, see lib/email/deliver). `email.quote`: the
+// message itself (team reply, comment), shown in the email.
 export async function createNotification(
   userId: string,
   type: string,
   message: string,
-  link?: string | null
+  link?: string | null,
+  email?: { quote?: string | null; image?: string | null }
 ): Promise<void> {
   await db.insert(notifications).values({ id: randomUUID(), userId, type, message, link: link ?? null });
+  emailNotifications([{ userId, type, message, link: link ?? null, ...email }]);
 }
 
 export async function getNotifications(userId: string, limit = 30): Promise<Notification[]> {
@@ -3520,6 +3559,9 @@ export async function notifyFollowersOfContent(filmId: string, excludeUserIds: s
   await db
     .insert(notifications)
     .values(recipients.map((userId) => ({ id: randomUUID(), userId, type: "followed_content", message, link })));
+  emailNotifications(
+    recipients.map((userId) => ({ userId, type: "followed_content", message, link, image: film.poster }))
+  );
 }
 
 /* ---------- Detailed credits (migration 0052) ---------- */
@@ -3583,4 +3625,175 @@ async function renameProjectCredits(oldKey: string, newKey: string): Promise<voi
   } catch (e) {
     if (!isMissingTable(e)) throw e;
   }
+  // ...and whoever asked to be told when it comes out.
+  try {
+    await db.run(
+      sql`UPDATE OR IGNORE content_reminders SET project_key = ${newKey} WHERE project_key = ${oldKey}`
+    );
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+  }
+}
+
+/* ---------- "Me prévenir" reminders (migration 0053) ---------- */
+
+const REMINDERS_MIGRATION_MESSAGE = "« Me prévenir » n'est pas encore activé (migration 0053 à lancer).";
+
+// Whether the member asked to be told when a project (series title, else
+// film id) comes out.
+export async function hasContentReminder(userId: string, projectKey: string): Promise<boolean> {
+  try {
+    const rows = await db.all(
+      sql`SELECT 1 FROM content_reminders WHERE user_id = ${userId} AND project_key = ${projectKey} LIMIT 1`
+    );
+    return rows.length > 0;
+  } catch (e) {
+    if (isMissingTable(e)) return false;
+    throw e;
+  }
+}
+
+export async function setContentReminder(userId: string, projectKey: string, on: boolean): Promise<void> {
+  try {
+    if (on) {
+      await db.run(sql`
+        INSERT INTO content_reminders (user_id, project_key, created_at)
+        VALUES (${userId}, ${projectKey}, ${new Date().toISOString()})
+        ON CONFLICT DO NOTHING`);
+    } else {
+      await db.run(sql`DELETE FROM content_reminders WHERE user_id = ${userId} AND project_key = ${projectKey}`);
+    }
+  } catch (e) {
+    if (isMissingTable(e)) throw new Error(REMINDERS_MIGRATION_MESSAGE);
+    throw e;
+  }
+}
+
+export async function isEmailOptedOut(userId: string): Promise<boolean> {
+  try {
+    const rows = await db.all(sql`SELECT 1 FROM email_opt_outs WHERE user_id = ${userId} LIMIT 1`);
+    return rows.length > 0;
+  } catch (e) {
+    if (isMissingTable(e)) return false;
+    throw e;
+  }
+}
+
+export async function setEmailOptOut(userId: string, optOut: boolean): Promise<void> {
+  try {
+    if (optOut) await db.run(sql`INSERT INTO email_opt_outs (user_id) VALUES (${userId}) ON CONFLICT DO NOTHING`);
+    else await db.run(sql`DELETE FROM email_opt_outs WHERE user_id = ${userId}`);
+  } catch (e) {
+    if (isMissingTable(e)) throw new Error(REMINDERS_MIGRATION_MESSAGE);
+    throw e;
+  }
+}
+
+export type DueReminder = {
+  userId: string;
+  email: string;
+  name: string;
+  emailOptOut: boolean;
+  film: Film;
+  // premiere: the live has just started; episode: a new episode of a series
+  // already out; release: the film, or the series' first episode, is out.
+  kind: "premiere" | "episode" | "release";
+};
+
+// Reminders whose content has become watchable since they were set. Each is
+// deleted as it is returned (a reminder fires once), so two runs at the same
+// time can't send it twice.
+export async function claimDueReminders(): Promise<DueReminder[]> {
+  let rows: { user_id: string; project_key: string; created_at: string; email: string; name: string; opted_out: number }[];
+  try {
+    rows = await db.all(sql`
+      SELECT r.user_id, r.project_key, r.created_at, u.email, u.name,
+             EXISTS (SELECT 1 FROM email_opt_outs o WHERE o.user_id = r.user_id) AS opted_out
+      FROM content_reminders r JOIN users u ON u.id = r.user_id
+      WHERE u.banned = 0`);
+  } catch (e) {
+    if (isMissingTable(e)) return [];
+    throw e;
+  }
+  if (rows.length === 0) return [];
+
+  const now = Date.now();
+  const addedDates = await getFilmAddedDates();
+  const projects = new Map<string, Film[]>();
+  for (const key of new Set(rows.map((r) => r.project_key))) {
+    const series = await getSeriesEpisodes(key);
+    const list = series.length > 0 ? series : [await getFilm(key)].filter((f): f is Film => !!f);
+    projects.set(
+      key,
+      list.filter((f) => f.episodeKind !== "announcement"),
+    );
+  }
+
+  const due: DueReminder[] = [];
+  for (const r of rows) {
+    const list = projects.get(r.project_key) ?? [];
+    const since = Date.parse(r.created_at);
+    // Watchable now, and became so after the reminder was set.
+    const becameWatchable = (f: Film) => {
+      if (getPremiereStatus(f) === "locked") return null;
+      const moments = [f.premiereAt, f.releaseAt, f.premiereAt || f.releaseAt ? null : addedDates.get(f.id)]
+        .filter((m): m is string => !!m)
+        .map((m) => Date.parse(m))
+        .filter((t) => t > since && t <= now);
+      return moments.length ? Math.min(...moments) : null;
+    };
+    const candidates = list
+      .map((f) => ({ f, at: becameWatchable(f) }))
+      .filter((c): c is { f: Film; at: number } => c.at !== null)
+      .sort((a, b) => a.at - b.at);
+    if (candidates.length === 0) continue;
+    const film = candidates[0].f;
+
+    const claimed = await db.all(sql`
+      DELETE FROM content_reminders
+      WHERE user_id = ${r.user_id} AND project_key = ${r.project_key} AND created_at = ${r.created_at}
+      RETURNING user_id`);
+    if (claimed.length === 0) continue;
+
+    // A new episode when another one of the series was out before it.
+    const firstOut = (f: Film) =>
+      Math.min(...[f.premiereAt, f.releaseAt, addedDates.get(f.id)].filter((m): m is string => !!m).map(Date.parse));
+    const outBefore = list.some(
+      (f) => f.id !== film.id && getPremiereStatus(f) !== "locked" && firstOut(f) < candidates[0].at
+    );
+    const kind: DueReminder["kind"] =
+      getPremiereStatus(film) === "preview" ? "premiere" : film.seriesTitle && outBefore ? "episode" : "release";
+    due.push({
+      userId: r.user_id,
+      email: r.email,
+      name: r.name,
+      emailOptOut: !!r.opted_out,
+      film,
+      kind,
+    });
+  }
+  return due;
+}
+
+// How many members are waiting for each project (creator space).
+export async function getReminderCounts(projectKeys: string[]): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (projectKeys.length === 0) return map;
+  try {
+    const rows = await db.all<{ project_key: string; n: number }>(sql`
+      SELECT project_key, COUNT(*) AS n FROM content_reminders
+      WHERE project_key IN (${sql.join(projectKeys.map((k) => sql`${k}`), sql`, `)})
+      GROUP BY project_key`);
+    for (const r of rows) map.set(r.project_key, Number(r.n));
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+  }
+  return map;
+}
+
+export async function addNotifications(
+  items: { userId: string; type: string; message: string; link: string | null }[]
+): Promise<void> {
+  if (items.length === 0) return;
+  await db.insert(notifications).values(items.map((n) => ({ id: randomUUID(), ...n })));
 }

@@ -162,3 +162,125 @@
 .cancelBtn:hover {
   color: #fff;
 }
+
+/* ---------- On/off switch ---------- */
+
+.switchRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.switchOn {
+  background: var(--accent, #ff1a25);
+}
+
+.switch:disabled {
+  cursor: progress;
+}
+
+.switchKnob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: transform 0.2s ease;
+}
+
+.switchOn .switchKnob {
+  transform: translateX(20px);
+}
+
+.switchLabel {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #d6d6d6;
+}
+
+.switchError {
+  width: 100%;
+  font-size: 0.82rem;
+  color: #ff6b72;
+}
+
+/* ---------- Email settings ---------- */
+
+.emailSettings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: 100%;
+}
+
+.emailCategories {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+
+.emailCategory {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+}
+
+.emailCategory + .emailCategory {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.emailCategoryText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.emailCategoryLabel {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #f0f0f0;
+}
+
+.emailCategoryDesc {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #8f8f8f;
+}
+
+/* Under "Mot de passe actuel". */
+.forgotLink {
+  align-self: flex-start;
+  margin-top: -0.25rem;
+  font-size: 0.82rem;
+  color: #a8a8a8;
+  text-decoration: none;
+}
+
+.forgotLink:hover {
+  color: #fff;
+  text-decoration: underline;
+}

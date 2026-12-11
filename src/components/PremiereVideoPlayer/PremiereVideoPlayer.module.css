@@ -180,3 +180,29 @@
   pointer-events: none;
 }
 
+
+/* The file can't be played. */
+.broken {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: min(440px, calc(100% - 2rem));
+  padding: 1.1rem 1.3rem;
+  border-radius: 12px;
+  background: rgba(10, 10, 10, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: center;
+  translate: -50% -50%;
+}
+
+.broken strong {
+  color: #fff;
+  font-size: 1rem;
+}

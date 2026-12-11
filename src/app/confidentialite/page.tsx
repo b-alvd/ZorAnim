@@ -9,6 +9,7 @@ const SECTIONS = [
   { id: "utilisation", label: "Utilisation" },
   { id: "visibilite", label: "Ce qui est public" },
   { id: "hebergement", label: "Hébergement" },
+  { id: "emails", label: "E-mails" },
   { id: "cookies", label: "Cookies et stockage local" },
   { id: "conservation", label: "Conservation" },
   { id: "droits", label: "Tes droits" },
@@ -21,7 +22,7 @@ export default function ConfidentialitePage() {
       active="confidentialite"
       title="Confidentialité"
       subtitle="Quelles données ZorAnim conserve, pourquoi, et comment garder la main dessus."
-      updated="7 novembre 2026"
+      updated="12 décembre 2026"
       toc={SECTIONS}
     >
       <Summary
@@ -29,6 +30,7 @@ export default function ConfidentialitePage() {
           "Seules les données utiles au fonctionnement du site sont conservées.",
           "Rien n'est revendu ni partagé à des fins publicitaires.",
           "Un seul cookie : celui qui te garde connecté.",
+          "Les e-mails de notification se coupent en un clic, sans aucun suivi d'ouverture.",
           "Ton compte et ses données se suppriment à tout moment depuis ton profil.",
         ]}
       />
@@ -60,7 +62,7 @@ export default function ConfidentialitePage() {
         <p>
           Ces informations servent uniquement au fonctionnement du site : afficher ton profil, te
           permettre de reprendre un programme, gérer ta liste, traiter tes candidatures et
-          propositions, t&apos;envoyer des notifications sur le site et te répondre. Elles ne sont ni
+          propositions, t&apos;envoyer des notifications sur le site et par e-mail, et te répondre. Elles ne sont ni
           revendues, ni partagées avec des tiers à des fins commerciales ou publicitaires.
         </p>
       </LegalSection>
@@ -76,13 +78,39 @@ export default function ConfidentialitePage() {
 
       <LegalSection id="hebergement" number={4} title="Hébergement">
         <p>
-          ZorAnim s&apos;appuie sur des prestataires techniques : Turso pour la base de données, et
-          Cloudinary pour les images et vidéos envoyées (posters, bannières, avatars, films). Ils
-          traitent ces données uniquement pour le compte de ZorAnim et dans ce cadre technique.
+          ZorAnim s&apos;appuie sur des prestataires techniques : Turso pour la base de données,
+          Cloudinary pour les images envoyées (posters, bannières, avatars), Cloudflare R2 pour les
+          vidéos, et Google (Gmail) pour l&apos;envoi des e-mails. Ils traitent ces données uniquement
+          pour le compte de ZorAnim et dans ce cadre technique.
         </p>
       </LegalSection>
 
-      <LegalSection id="cookies" number={5} title="Cookies et stockage local">
+      <LegalSection id="emails" number={5} title="E-mails">
+        <p>ZorAnim t&apos;envoie des e-mails à l&apos;adresse de ton compte, de deux sortes :</p>
+        <ul>
+          <li>
+            <strong>Les e-mails liés à ton compte</strong> : bienvenue, lien pour réinitialiser ton mot de
+            passe, mot de passe ou adresse modifiés, suspension ou réactivation, suppression du compte.
+            Ils sont nécessaires à la sécurité de ton compte et partent toujours.
+          </li>
+          <li>
+            <strong>Les notifications</strong> : ce que tu attends avec « Me prévenir », les nouveautés
+            des artistes et studios que tu suis, les réponses de l&apos;équipe à tes messages et
+            propositions, les commentaires, les invitations de studio.
+          </li>
+        </ul>
+        <p>
+          Les notifications par e-mail se coupent à tout moment : toutes d&apos;un coup ou par catégorie
+          dans ton profil (onglet « Compte »), ou en un clic avec le lien en bas de chaque e-mail. Les
+          notifications sur le site, elles, continuent.
+        </p>
+        <p>
+          ZorAnim n&apos;envoie ni publicité ni newsletter, et ne suit pas tes e-mails : aucun pixel
+          espion, aucun comptage des ouvertures ou des clics.
+        </p>
+      </LegalSection>
+
+      <LegalSection id="cookies" number={6} title="Cookies et stockage local">
         <p>
           ZorAnim utilise un seul cookie, strictement nécessaire : celui qui te garde connecté.
           Aucun cookie de suivi ni de publicité n&apos;est utilisé.
@@ -95,7 +123,7 @@ export default function ConfidentialitePage() {
         </p>
       </LegalSection>
 
-      <LegalSection id="conservation" number={6} title="Conservation">
+      <LegalSection id="conservation" number={7} title="Conservation">
         <p>
           Les données sont conservées tant que ton compte existe. Quand tu supprimes ton compte, ton
           profil, ton activité et tes messages sont effacés. Si ton compte porte une page artiste ou a
@@ -103,7 +131,7 @@ export default function ConfidentialitePage() {
         </p>
       </LegalSection>
 
-      <LegalSection id="droits" number={7} title="Tes droits">
+      <LegalSection id="droits" number={8} title="Tes droits">
         <ul>
           <li>Consulter et modifier les informations de ton compte directement depuis ton profil.</li>
           <li>Demander la rectification ou la suppression de tes données.</li>
@@ -115,7 +143,7 @@ export default function ConfidentialitePage() {
         </p>
       </LegalSection>
 
-      <LegalSection id="evolution" number={8} title="Évolution">
+      <LegalSection id="evolution" number={9} title="Évolution">
         <p>
           Cette politique pourra évoluer avec le développement du site ; la date de dernière mise à
           jour est indiquée en haut de cette page.

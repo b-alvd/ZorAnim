@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import type { Film } from "@/data/types";
 import { episodeName } from "@/lib/series";
+import ReminderButton from "@/components/ReminderButton/ReminderButton";
 import styles from "./PremiereLock.module.css";
 
 // How long the "C'est parti !" moment lasts before switching to the player.
@@ -42,10 +43,13 @@ export default function PremiereLock({
   film,
   unlockAt,
   hasAired,
+  reminder,
 }: {
   film: Film;
   unlockAt: string | null;
   hasAired: boolean;
+  // "Me prévenir" for this project (see ReminderButton).
+  reminder?: { projectKey: string; on: boolean; loggedIn: boolean };
 }) {
   // No premiereAt at all means this is just a plain scheduled release date
   // (e.g. a series episode programmed in advance) -- not a live event, so
@@ -188,6 +192,17 @@ export default function PremiereLock({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+        {reminder && (
+          <div className={styles.reminder}>
+            <ReminderButton
+              projectKey={reminder.projectKey}
+              initialOn={reminder.on}
+              loggedIn={reminder.loggedIn}
+              variant="hero"
+              label={isPremiereEvent && !hasAired ? "Me prévenir au début du direct" : "Me prévenir à la sortie"}
+            />
           </div>
         )}
         {note && <p className={styles.note}>{note}</p>}

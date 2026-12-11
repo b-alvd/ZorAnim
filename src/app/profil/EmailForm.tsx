@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PasswordField from "@/components/PasswordField/PasswordField";
 import styles from "./settings.module.css";
@@ -54,6 +55,9 @@ export default function EmailForm({ initialEmail }: { initialEmail: string }) {
         className={styles.input}
         placeholder="Mot de passe actuel"
       />
+      <Link href="/mot-de-passe-oublie" className={styles.forgotLink}>
+        Mot de passe oublié ?
+      </Link>
       {error && <p className={styles.error}>{error}</p>}
       {success && <p className={styles.success}>Email mis à jour.</p>}
       <button type="submit" className={styles.saveBtn} disabled={loading}>

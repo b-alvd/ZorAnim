@@ -28,7 +28,17 @@ const groups: FaqGroup[] = [
       {
         question: "Que signifie « Bientôt sur ZorAnim » ?",
         answer:
-          "Ce sont les contenus annoncés ou programmés : tu peux voir leur fiche et leurs bandes-annonces, et les ajouter à ta liste pour ne pas les rater à leur sortie.",
+          "Ce sont les contenus annoncés ou programmés : tu peux voir leur fiche et leurs bandes-annonces, et cliquer sur « Me prévenir » pour ne pas les rater à leur sortie.",
+      },
+      {
+        question: "Comment être prévenu de la sortie d'un contenu ?",
+        answer:
+          "Sur la fiche d'un contenu à venir, ou dans la salle d'attente d'une avant-première, clique sur « Me prévenir ». Dès que c'est disponible (sortie, début du direct ou nouvel épisode d'une série), tu reçois une notification sur le site et un e-mail. Le rappel n'est envoyé qu'une fois.",
+      },
+      {
+        question: "Quels e-mails vais-je recevoir ?",
+        answer:
+          "Les mêmes nouvelles que tes notifications : tes rappels « Me prévenir », les réponses de l'équipe, les commentaires, les invitations de studio et les nouveautés des créateurs que tu suis. Dans ton profil, onglet « Compte », tu choisis les catégories que tu veux recevoir, ou tu les coupes toutes. Les e-mails liés à la sécurité de ton compte (mot de passe, adresse) partent toujours.",
       },
       {
         question: "Sur quels appareils puis-je utiliser ZorAnim ?",
@@ -52,6 +62,11 @@ const groups: FaqGroup[] = [
         question: "Comment changer mon pseudo, mon email ou mon mot de passe ?",
         answer:
           "Dans ton profil, onglet « Compte ». Le pseudo peut être modifié tous les 3 jours ; ton mot de passe actuel est demandé pour changer d'email.",
+      },
+      {
+        question: "J'ai oublié mon mot de passe, que faire ?",
+        answer:
+          "Sur la page de connexion, clique sur « Mot de passe oublié ? » et donne ton adresse e-mail. Tu reçois un lien, valable une heure, pour choisir un nouveau mot de passe. Pense à regarder dans tes indésirables.",
       },
       {
         question: "Comment supprimer mon compte ?",

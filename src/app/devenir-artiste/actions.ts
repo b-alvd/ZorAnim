@@ -2,6 +2,7 @@
 
 import { createArtistSubmission } from "@/db/queries";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { alertStaff } from "@/lib/email/deliver";
 
 export async function submitArtistAction(formData: FormData) {
   const avatar = String(formData.get("avatar") ?? "").trim();
@@ -17,4 +18,17 @@ export async function submitArtistAction(formData: FormData) {
     portfolioUrl: portfolioUrl || null,
     userId: user.id,
   });
+  const name = String(formData.get("name") ?? "").trim();
+  const bio = String(formData.get("bio") ?? "").trim();
+  alertStaff(
+    {
+      subject: `Nouvelle demande d'artiste : ${name}`,
+      title: "Nouvelle demande d'artiste",
+      lead: `${user.name} demande à devenir artiste sous le nom « ${name} ».`,
+      quote: bio ? { label: "Sa présentation", text: bio } : null,
+      link: "/admin/demandes",
+      cta: "Voir la demande",
+    },
+    user.id,
+  );
 }

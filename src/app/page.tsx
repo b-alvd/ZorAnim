@@ -16,6 +16,7 @@ import {
   getSiteSettings,
   getStudios,
   getWatchEntries,
+  hasContentReminder,
 } from "@/db/queries";
 import type { Artist, Film } from "@/data/types";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -134,15 +135,22 @@ export default async function Home() {
   const creators = creatorsOf(collapsed, [...artists, ...studios]);
 
   const premiereAsHero = hasPremiereHero(allFilms);
+  // "Me prévenir" on the premiere the banner shows.
+  const featured = pickFeaturedPremiere(allFilms);
+  const featuredKey = featured ? (featured.film.seriesTitle ?? featured.film.id) : null;
+  const premiereReminder = {
+    loggedIn: true,
+    onKey: featuredKey && (await hasContentReminder(user.id, featuredKey)) ? featuredKey : null,
+  };
 
   const slides = recent.slice(0, HERO_SLIDES).map((f, i) => heroSlide(f, continueBy, i === 0 ? "Dernier ajout" : "À la une"));
 
   return (
     <main className={styles.home}>
       <RefreshOnReturn />
-      {premiereAsHero ? <PremiereBanner films={allFilms} hero /> : <Hero slides={slides} />}
+      {premiereAsHero ? <PremiereBanner films={allFilms} hero reminder={premiereReminder} /> : <Hero slides={slides} />}
       <div className={`${styles.shelves} ${premiereAsHero ? styles.shelvesAfterBanner : ""}`}>
-        {!premiereAsHero && <PremiereBanner films={allFilms} />}
+        {!premiereAsHero && <PremiereBanner films={allFilms} reminder={premiereReminder} />}
         <AdventBanner />
         {showPatchNote && <PatchNoteBubble title={settings.patchNoteTitle} message={settings.patchNoteMessage!} />}
 

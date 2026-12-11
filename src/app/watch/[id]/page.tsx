@@ -11,6 +11,7 @@ import {
   markWatched,
 } from "@/db/queries";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { hasContentReminder } from "@/db/queries";
 import { getPremiereStatus, getPremiereUnlockAt } from "@/lib/premiere";
 import { collapseSeries, isReleased, splitComingSoon } from "@/lib/series";
 import type { Film } from "@/data/types";
@@ -94,9 +95,15 @@ export default async function WatchPage({
 
   if (getPremiereStatus(film) === "locked" && user?.role !== "admin") {
     const hasAired = premiereHasAired(film.premiereAt);
+    const projectKey = film.seriesTitle ?? film.id;
+    const reminder = {
+      projectKey,
+      on: user ? await hasContentReminder(user.id, projectKey) : false,
+      loggedIn: !!user,
+    };
     return (
       <main className={styles.page}>
-        <PremiereLock film={film} unlockAt={getPremiereUnlockAt(film)} hasAired={hasAired} />
+        <PremiereLock film={film} unlockAt={getPremiereUnlockAt(film)} hasAired={hasAired} reminder={reminder} />
       </main>
     );
   }

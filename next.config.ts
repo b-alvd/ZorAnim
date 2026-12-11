@@ -10,11 +10,12 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_VIDEO_UPLOAD_MAX_MB: R2_READY ? "500" : "100",
   },
+  // Also the logo embedded in emails (lib/email/mailer).
   // The advent poster is read from disk at request time (it isn't in public/):
   // by its route and page, and by the root layout on every page the day after
   // the calendar (for the poster popup).
   outputFileTracingIncludes: {
-    "/**": ["./private/calendrier/**"],
+    "/**": ["./private/calendrier/**", "./public/logo-text.png"],
   },
   // Old navigation pages, merged into Catalogue and Créateurs. The detail
   // pages (/artistes/[id], /studios/[id]) are unchanged.

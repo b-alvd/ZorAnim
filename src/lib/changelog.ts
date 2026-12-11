@@ -7,6 +7,23 @@ export type ChangelogEntry = {
 // Newest first. Keep entries short and user-facing, not commit-by-commit.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.0",
+    date: "11 décembre 2026",
+    changes: [
+      "E-mails : tes notifications arrivent aussi par e-mail (réponse à ta proposition, réponse de l'équipe, commentaires, invitations de studio, nouveautés des créateurs que tu suis).",
+      "Dans ton profil, onglet « Compte », choisis les e-mails que tu veux recevoir, par catégorie, ou coupe-les tous. Chaque e-mail a aussi un lien pour se désabonner en un clic.",
+      "Mot de passe oublié : depuis la page de connexion, reçois un lien par e-mail pour en choisir un nouveau.",
+      "Sécurité : un e-mail te prévient quand ton mot de passe ou ton adresse e-mail change.",
+    ],
+  },
+  {
+    version: "1.2.0",
+    date: "11 décembre 2026",
+    changes: [
+      "« Me prévenir » : sur la fiche d'un contenu à venir, sur le bandeau d'une avant-première à l'accueil ou dans sa salle d'attente, un clic suffit pour être prévenu à la sortie, au début du direct ou au prochain épisode d'une série. Tu reçois une notification et un e-mail.",
+    ],
+  },
+  {
     version: "1.1.1",
     date: "11 décembre 2026",
     changes: [

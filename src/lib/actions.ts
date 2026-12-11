@@ -26,9 +26,16 @@ import {
   type FollowKind,
   type Notification,
   getProjectCredits,
+  getFilm,
+  hasContentReminder,
+  setContentReminder,
+  setEmailOptOut,
 } from "@/db/queries";
+import { isReleased } from "@/lib/series";
 import type { ProjectCredit } from "@/lib/release-request";
 import type { Film } from "@/data/types";
+import { alertStaff, setEmailCategoryOptOut } from "@/lib/email/deliver";
+import { isEmailCategory } from "@/lib/email/categories";
 
 export async function submitBanAppealAction(message: string): Promise<void> {
   const user = await getCurrentUser();
@@ -37,6 +44,14 @@ export async function submitBanAppealAction(message: string): Promise<void> {
   const trimmed = message.trim();
   if (!trimmed) throw new Error("Merci d'expliquer ta demande.");
   await createBanAppeal(user.id, trimmed);
+  alertStaff({
+    subject: `Demande de réexamen : ${user.name}`,
+    title: "Demande de réexamen",
+    lead: `${user.name}, dont le compte est suspendu, demande un réexamen.`,
+    quote: { label: "Son message", text: trimmed },
+    link: "/admin/demandes",
+    cta: "Examiner la demande",
+  });
 }
 
 export async function toggleFavoriteAction(filmId: string): Promise<boolean> {
@@ -94,6 +109,9 @@ export type FilmSheetData = Awaited<ReturnType<typeof getFilmSocialDataAction>> 
   // Detailed credits of the project: the series' when seriesTitle is given,
   // else the film's (an episode alone has none of its own).
   credits: ProjectCredit[];
+  // Whether the member asked to be told when the project comes out (see
+  // toggleReminderAction), for the sheet it was opened on.
+  reminder: boolean;
 };
 
 // Everything a film's sheet needs, in one call: server actions run one after
@@ -101,7 +119,7 @@ export type FilmSheetData = Awaited<ReturnType<typeof getFilmSocialDataAction>> 
 export async function getFilmSheetAction(filmId: string, seriesTitle: string | null): Promise<FilmSheetData> {
   const user = await getCurrentUser();
   const projectKey = seriesTitle ?? filmId;
-  const [filmComments, userRating, creatorUserIds, isFavorite, episodes, watchedIds, credits] = await Promise.all([
+  const [filmComments, userRating, creatorUserIds, isFavorite, episodes, watchedIds, credits, reminder] = await Promise.all([
     getFilmComments(filmId, user?.id),
     user ? getUserRating(user.id, filmId) : Promise.resolve(null),
     getFilmCreatorUserIds(filmId),
@@ -109,6 +127,7 @@ export async function getFilmSheetAction(filmId: string, seriesTitle: string | n
     seriesTitle ? getSeriesEpisodes(seriesTitle) : Promise.resolve(null),
     user && seriesTitle ? getWatchedFilmIds(user.id) : Promise.resolve(new Set<string>()),
     getProjectCredits([projectKey]),
+    user ? hasContentReminder(user.id, projectKey) : Promise.resolve(false),
   ]);
 
   return {
@@ -121,6 +140,7 @@ export async function getFilmSheetAction(filmId: string, seriesTitle: string | n
     episodes,
     watchedEpisodeIds: (episodes ?? []).filter((ep) => watchedIds.has(ep.id)).map((ep) => ep.id),
     credits: credits.get(projectKey) ?? [],
+    reminder,
   };
 }
 
@@ -191,4 +211,53 @@ export async function followCreatorAction(
   }
   revalidatePath(kind === "artist" ? `/artistes/${targetId}` : `/studios/${targetId}`);
   return getFollowState(user.id, kind, targetId);
+}
+
+// "Me prévenir": one reminder per project (series title, else film id), for
+// something of it still to come. Returns the new state.
+export async function toggleReminderAction(projectKey: string, on: boolean): Promise<{ on: boolean } | { error: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Connecte-toi pour être prévenu." };
+  if (isRateLimited(`reminder:${user.id}`, 30, 5 * 60 * 1000)) {
+    return { error: "Trop de demandes, réessaie dans quelques minutes." };
+  }
+  if (on) {
+    const series = await getSeriesEpisodes(projectKey);
+    const project = series.length > 0 ? series : [await getFilm(projectKey)].filter((f): f is Film => !!f);
+    const upcoming = project.some((f) => f.episodeKind === "announcement" || !isReleased(f));
+    if (!upcoming) return { error: "Ce contenu est déjà disponible." };
+  }
+  try {
+    await setContentReminder(user.id, projectKey, on);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Impossible d'enregistrer ta demande." };
+  }
+  return { on };
+}
+
+// Every email on or off (account emails always go).
+export async function setEmailsEnabledAction(enabled: boolean): Promise<{ error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Non authentifié." };
+  try {
+    await setEmailOptOut(user.id, !enabled);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Impossible d'enregistrer ce réglage." };
+  }
+  revalidatePath("/profil");
+  return {};
+}
+
+// One kind of email on or off (see lib/email/categories).
+export async function setEmailCategoryAction(category: string, enabled: boolean): Promise<{ error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Non authentifié." };
+  if (!isEmailCategory(category)) return { error: "Réglage inconnu." };
+  try {
+    await setEmailCategoryOptOut(user.id, category, !enabled);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Impossible d'enregistrer ce réglage." };
+  }
+  revalidatePath("/profil");
+  return {};
 }

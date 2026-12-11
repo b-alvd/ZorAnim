@@ -37,6 +37,8 @@ export default function PremiereVideoPlayer({ film }: { film: Film }) {
   // yet, e.g. arriving straight from the waiting room): playback falls back
   // to muted and the first click or key press anywhere turns sound on.
   const [needsSound, setNeedsSound] = useState(false);
+  // The file can't be played (missing, unreadable).
+  const [broken, setBroken] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [viewerCount, setViewerCount] = useState<number | null>(null);
@@ -54,6 +56,32 @@ export default function PremiereVideoPlayer({ film }: { film: Film }) {
     segmentRef.current = segment;
   }, [segment]);
 
+  const soundRefusedRef = useRef(false);
+  // Starts playback with sound at 50%.
+  // Only a refusal of sound (NotAllowedError) means muted: a play() cut short
+  // by the jump to the live position, or a file still loading, rejects too
+  // (AbortError...) and is simply tried again once the file is ready.
+  const startPlayback = () => {
+    const video = videoRef.current;
+    if (!video || soundRefusedRef.current) {
+      video?.play().catch(() => {});
+      return;
+    }
+    video.volume = DEFAULT_VOLUME;
+    video.muted = false;
+    video
+      .play()
+      .then(() => setMuted(false))
+      .catch((err: unknown) => {
+        if (!(err instanceof DOMException && err.name === "NotAllowedError")) return;
+        soundRefusedRef.current = true;
+        video.muted = true;
+        setMuted(true);
+        setNeedsSound(true);
+        video.play().catch(() => {});
+      });
+  };
+
   // The ad before the episode doesn't count as a view.
   useViewCounter(videoRef, film.id, segment === "main");
 
@@ -68,8 +96,9 @@ export default function PremiereVideoPlayer({ film }: { film: Film }) {
       if (seg && seg.segment === segmentRef.current) {
         video.currentTime = Math.min(seg.offsetSeconds, video.duration);
       }
-      video.play().catch(() => {});
+      startPlayback();
     };
+    const onError = () => setBroken(true);
     const onEnded = () => {
       // End of the ad: hand over to the episode rather than leaving.
       if (segmentRef.current === "ad") {
@@ -85,6 +114,8 @@ export default function PremiereVideoPlayer({ film }: { film: Film }) {
     video.addEventListener("loadedmetadata", onLoaded);
     video.addEventListener("durationchange", onLoaded);
     video.addEventListener("ended", onEnded);
+    video.addEventListener("error", onError);
+    if (video.error) setBroken(true);
     // The server-rendered <video> starts loading before hydration, so its
     // metadata can already be in by the time this listener is attached.
     if (video.readyState >= 1) onLoaded();
@@ -93,6 +124,7 @@ export default function PremiereVideoPlayer({ film }: { film: Film }) {
       video.removeEventListener("loadedmetadata", onLoaded);
       video.removeEventListener("durationchange", onLoaded);
       video.removeEventListener("ended", onEnded);
+      video.removeEventListener("error", onError);
     };
   }, [film, router]);
 
@@ -100,20 +132,9 @@ export default function PremiereVideoPlayer({ film }: { film: Film }) {
   // joined mid-way. Browsers only allow sound after a user gesture: coming
   // from a click ("Rejoindre le direct") that works, otherwise fall back to
   // muted playback until the first interaction.
+
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.volume = DEFAULT_VOLUME;
-    video.muted = false;
-    video
-      .play()
-      .then(() => setMuted(false))
-      .catch(() => {
-        video.muted = true;
-        setMuted(true);
-        setNeedsSound(true);
-        video.play().catch(() => {});
-      });
+    startPlayback();
   }, []);
 
   useEffect(() => {
@@ -124,6 +145,7 @@ export default function PremiereVideoPlayer({ film }: { film: Film }) {
       video.volume = DEFAULT_VOLUME;
       video.muted = false;
       video.play().catch(() => {});
+      soundRefusedRef.current = false;
       setVolume(DEFAULT_VOLUME);
       setMuted(false);
       setNeedsSound(false);
@@ -263,7 +285,7 @@ export default function PremiereVideoPlayer({ film }: { film: Film }) {
 
   return (
     <div className={playerStyles.player} ref={containerRef} onMouseMove={wakeControls}>
-      <video ref={videoRef} src={src} poster={film.poster} className={playerStyles.video} autoPlay muted={muted} playsInline />
+      <video ref={videoRef} src={src} poster={film.poster} className={playerStyles.video} muted={muted} playsInline />
 
       {/* Fades in from black on arrival (continuing the waiting room's
           fade-out), and again on the ad -> episode hand-off with a title card. */}
@@ -278,7 +300,14 @@ export default function PremiereVideoPlayer({ film }: { film: Film }) {
 
       {viewerCount !== null && <ViewerCounter count={viewerCount} />}
 
-      {needsSound && (
+      {broken && (
+        <div className={styles.broken} role="alert">
+          <strong>La vidéo de l&apos;avant-première est introuvable.</strong>
+          <span>Le fichier a été supprimé ou déplacé. L&apos;équipe doit le renvoyer depuis l&apos;administration.</span>
+        </div>
+      )}
+
+      {needsSound && !broken && (
         <button type="button" className={styles.soundPrompt}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden>
             <path d="M3 9v6h4l5 5V4L7 9H3z" />

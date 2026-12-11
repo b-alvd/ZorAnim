@@ -5,6 +5,7 @@ import { users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { verifyPassword } from "@/lib/auth/password";
 import { isValidEmail } from "@/lib/auth/validate";
+import { sendEmailChangedEmails } from "@/lib/email/account";
 
 export async function PATCH(request: Request) {
   const user = await getCurrentUser();
@@ -38,6 +39,7 @@ export async function PATCH(request: Request) {
     .set({ email: newEmail })
     .where(eq(users.id, user.id))
     .returning({ id: users.id, email: users.email });
+  sendEmailChangedEmails(fullUser.email, newEmail, fullUser.name);
 
   return NextResponse.json({ user: updated });
 }

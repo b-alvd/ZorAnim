@@ -5,6 +5,7 @@ import { artists, studios, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { verifyPassword } from "@/lib/auth/password";
 import { clearSessionCookie } from "@/lib/auth/cookies";
+import { sendAccountDeletedEmail } from "@/lib/email/account";
 
 export async function DELETE(request: Request) {
   const user = await getCurrentUser();
@@ -44,6 +45,7 @@ export async function DELETE(request: Request) {
   // Sessions are removed automatically via the foreign key ON DELETE CASCADE.
   await db.delete(users).where(eq(users.id, user.id));
   await clearSessionCookie();
+  sendAccountDeletedEmail(fullUser.email, fullUser.name);
 
   return NextResponse.json({ ok: true });
 }

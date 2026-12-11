@@ -30,6 +30,8 @@ import AvatarUpload from "./AvatarUpload";
 import LogoutButton from "./LogoutButton";
 import NameForm from "./NameForm";
 import EmailForm from "./EmailForm";
+import EmailSettings from "./EmailSettings";
+import { getEmailPreferences } from "@/lib/email/deliver";
 import PasswordForm from "./PasswordForm";
 import DeleteAccountForm from "./DeleteAccountForm";
 import StudiosCard from "./StudiosCard";
@@ -120,6 +122,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
     pendingInvites,
     joinRequests,
     invitableArtists,
+    emailPrefs,
   ] = await Promise.all([
     getUserProfileStats(user.id),
     loadRecent(user.id),
@@ -132,6 +135,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
     getPendingStudioInvites(user.id),
     getPendingJoinRequests(user.id),
     getInvitableArtists(user.id),
+    getEmailPreferences(user.id),
   ]);
 
   const ownedStudios = await Promise.all(
@@ -236,6 +240,12 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
         desc="Sert à te connecter. Ton mot de passe actuel est demandé pour la changer."
       >
         <EmailForm initialEmail={user.email} />
+      </SettingRow>
+      <SettingRow
+        title="E-mails"
+        desc="Choisis ce que tu reçois par e-mail, en plus des notifications sur le site. Les e-mails liés à ton compte (mot de passe, adresse) partent toujours."
+      >
+        <EmailSettings initialAll={emailPrefs.all} initialOff={emailPrefs.off} isStaff={user.role === "admin"} />
       </SettingRow>
       <SettingRow
         title="Mot de passe"

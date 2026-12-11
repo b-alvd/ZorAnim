@@ -18,6 +18,7 @@ import {
   type ReleaseTrailer,
 } from "@/lib/release-request";
 import { tidyR2VideosLater } from "@/lib/r2Organize";
+import { alertStaff } from "@/lib/email/deliver";
 
 // Errors are returned rather than thrown: Next.js hides thrown messages in
 // production, and these ones are meant for the creator.
@@ -86,6 +87,22 @@ async function createAll(entries: { input: FilmSubmissionInput; release: Release
   revalidatePath("/mon-espace");
   revalidatePath("/profil");
   revalidatePath("/admin", "layout");
+  const first = entries[0].input;
+  const name = first.seriesTitle ?? first.title;
+  alertStaff(
+    {
+      subject: `Nouvelle proposition : « ${name} »`,
+      title: `Nouvelle proposition : « ${name} »`,
+      lead:
+        entries.length > 1
+          ? `${first.artistName} propose ${entries.length} contenus pour « ${name} ».`
+          : `${first.artistName} propose « ${first.title} »${first.seriesTitle ? ` (série « ${first.seriesTitle} »)` : ""}.`,
+      quote: first.synopsis ? { label: "Synopsis", text: first.synopsis } : null,
+      link: "/admin/demandes",
+      cta: "Voir la proposition",
+    },
+    first.userId ?? undefined,
+  );
   return {};
 }
 

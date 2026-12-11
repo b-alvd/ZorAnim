@@ -131,9 +131,17 @@
   pointer-events: none;
 }
 
+.stretchedLink {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
 .overlay {
   position: absolute;
   inset: 0;
+  z-index: 2;
+  pointer-events: none;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -497,4 +505,35 @@
     align-self: stretch;
     justify-content: center;
   }
+}
+
+/* "Rejoindre la salle d'attente" and "Me prévenir", side by side. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+}
+
+.actions .cta {
+  margin-top: 0;
+}
+
+/* The only part of the overlay that takes clicks. Sized like the CTA. */
+.reminderSlot {
+  pointer-events: auto;
+}
+
+/* The banner cuts off what overflows its bottom edge: the confirmation
+   opens above the button. */
+.reminderSlot [role="status"] {
+  top: auto;
+  bottom: calc(100% + 0.6rem);
+}
+
+.reminderSlot :is(button, a) {
+  padding: 0.65rem 1.2rem;
+  border-radius: 6px;
+  font-size: 0.95rem;
 }
