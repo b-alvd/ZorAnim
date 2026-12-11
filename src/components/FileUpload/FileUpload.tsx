@@ -28,6 +28,21 @@ function uploadWithProgress(
   });
 }
 
+// Sends the file as it is to a signed address (Cloudflare R2).
+function putWithProgress(url: string, file: File, contentType: string, onProgress: (pct: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    xhr.setRequestHeader("Content-Type", contentType);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`HTTP ${xhr.status}`)));
+    xhr.onerror = () => reject(new Error("Erreur réseau."));
+    xhr.send(file);
+  });
+}
+
 // Checks a pasted link actually loads as the expected media before accepting
 // it, and reads a video's real length from its metadata -- the same value an
 // upload gets from Cloudinary, which premieres rely on for the live window.
@@ -153,11 +168,30 @@ export default function FileUpload({
     setFileMeta({ name: file.name, size: file.size });
 
     try {
-      const signRes = await fetch(`/api/upload${kind === "video" ? "?kind=video" : ""}`, { method: "POST" });
+      const signRes = await fetch(`/api/upload${kind === "video" ? "?kind=video" : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: file.type }),
+      });
       const signed = await signRes.json();
       if (!signRes.ok) {
         setStatus("error");
         setError(signed.error ?? "Échec de la préparation de l'envoi.");
+        return;
+      }
+
+      if (signed.provider === "r2") {
+        await putWithProgress(signed.uploadUrl, file, signed.contentType, setProgress);
+        // R2 doesn't read the video: its length comes from the file itself.
+        const local = URL.createObjectURL(file);
+        const { duration: probed } = await probeMedia(local, "video").catch(() => ({ duration: undefined }));
+        URL.revokeObjectURL(local);
+        onChange(signed.url);
+        if (typeof probed === "number") {
+          setDuration(probed);
+          onDurationChange?.(probed);
+        }
+        setStatus("idle");
         return;
       }
 

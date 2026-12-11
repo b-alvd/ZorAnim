@@ -9,12 +9,17 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 // stream that can't be read (not ready yet, browser without support), plays
 // the original file as before.
 
+// Off unless NEXT_PUBLIC_ADAPTIVE_VIDEO=1: building the streams costs
+// Cloudinary transformation credits (December 2026: plan limit exceeded).
+// Off, every video plays its original file, as before.
+export const ADAPTIVE_VIDEO_ENABLED = process.env.NEXT_PUBLIC_ADAPTIVE_VIDEO === "1";
+
 const CLOUDINARY_VIDEO = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(.+)$/;
 
 // https://res.cloudinary.com/<cloud>/video/upload/[transformations/]v123/folder/id.mp4
 // → https://res.cloudinary.com/<cloud>/video/upload/sp_auto/v123/folder/id.m3u8
 export function hlsUrlFor(url: string | null | undefined): string | null {
-  if (!url) return null;
+  if (!url || !ADAPTIVE_VIDEO_ENABLED) return null;
   const match = CLOUDINARY_VIDEO.exec(url.split("?")[0]);
   if (!match) return null;
   const [, base, rest] = match;

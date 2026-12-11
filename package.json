@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@libsql/client": "^0.17.4",
+    "aws4fetch": "^1.0.20",
     "drizzle-orm": "^0.45.2",
     "hls.js": "^1.7.5",
     "next": "16.2.11",
