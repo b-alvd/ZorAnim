@@ -75,7 +75,6 @@ export function TrailersEditor({
             accept="video/*"
             value={t.videoUrl}
             onChange={(videoUrl) => update(i, { videoUrl })}
-            maxSizeMB={100}
           />
         </div>
       ))}

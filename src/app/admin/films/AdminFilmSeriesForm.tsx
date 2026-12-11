@@ -390,7 +390,6 @@ export default function AdminFilmSeriesForm({
                                   durationMinutes: minutesFromSeconds(seconds),
                                 })
                               }
-                              maxSizeMB={100}
                             />
                           </div>
                           <div className={adminStyles.field}>

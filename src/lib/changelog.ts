@@ -13,6 +13,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Les vidéos ont déménagé vers un nouvel hébergement, plus fiable et sans limite de visionnages.",
       "Lecteur : un menu Réglages pour changer la vitesse de lecture, de 0,5× à 2×. La lecture automatique repart avec le son.",
       "« Ajoutés récemment » ne montre plus que les contenus sortis ces 30 derniers jours. Un nouvel épisode fait revenir sa série.",
+      "Envoi de fichiers : les vidéos peuvent maintenant peser jusqu'à 500 Mo (contre 100 Mo avant). Les formats acceptés et la taille maximale s'affichent sous chaque zone d'envoi.",
     ],
   },
   {

@@ -273,7 +273,6 @@ export function ReleaseFields({
               value={value.premiereAdUrl}
               onChange={(url) => onChange({ premiereAdUrl: url, premiereAdDurationSeconds: null })}
               onDurationChange={(seconds) => onChange({ premiereAdDurationSeconds: Math.round(seconds) })}
-              maxSizeMB={100}
             />
           </OptionalToggle>
         </>
@@ -371,7 +370,6 @@ export function TrailersEditor({
             accept="video/*"
             value={t.videoUrl}
             onChange={(url) => update(t.key, { videoUrl: url })}
-            maxSizeMB={100}
           />
         </div>
       ))}

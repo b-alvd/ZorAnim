@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const isVideo = new URL(request.url).searchParams.get("kind") === "video";
   const r2 = isVideo ? r2Config() : null;
   if (r2) {
-    const body = (await request.json().catch(() => null)) as { type?: unknown; name?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { type?: unknown; name?: unknown; size?: unknown } | null;
     const type = typeof body?.type === "string" ? body.type : "";
     const ext = VIDEO_TYPES[type];
     if (!ext) {
@@ -35,6 +35,10 @@ export async function POST(request: Request) {
     // Readable in the R2 dashboard: "Nouveaux envois/<who>/<file> - abc123.mp4".
     // Filed under its creator and project once saved (lib/r2Organize).
     const original = typeof body?.name === "string" ? body.name.replace(/\.[a-z0-9]+$/i, "") : "";
+    const maxMB = Number(process.env.NEXT_PUBLIC_VIDEO_UPLOAD_MAX_MB) || 100;
+    if (typeof body?.size === "number" && body.size > maxMB * 1_000_000) {
+      return NextResponse.json({ error: `Fichier trop lourd (${maxMB} Mo max).` }, { status: 400 });
+    }
     const key = `${UPLOADS_PREFIX}${readableName(user.name, user.id)}/${readableName(original, "Vidéo")} - ${randomUUID().slice(0, 8)}.${ext}`;
     return NextResponse.json({
       provider: "r2",

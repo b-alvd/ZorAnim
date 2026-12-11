@@ -79,6 +79,21 @@ async function fetchSize(url: string): Promise<number | null> {
   }
 }
 
+// Size limit of a video upload, in MB (set in next.config: 500 with R2).
+export const VIDEO_UPLOAD_MAX_MB = Number(process.env.NEXT_PUBLIC_VIDEO_UPLOAD_MAX_MB) || 100;
+
+// Formats accepted, by kind: what the file picker offers, and how it reads.
+const FORMATS = {
+  video: { accept: "video/mp4,video/webm,video/quicktime", types: ["video/mp4", "video/webm", "video/quicktime"], label: "MP4, WebM ou MOV" },
+  image: {
+    accept: "image/jpeg,image/png,image/webp,image/gif",
+    types: ["image/jpeg", "image/png", "image/webp", "image/gif"],
+    label: "JPG, PNG, WebP ou GIF",
+  },
+} as const;
+
+const formatLimit = (mb: number) => (mb >= 1000 ? `${String(mb / 1000).replace(".", ",")} Go` : `${mb} Mo`);
+
 function formatDuration(seconds: number): string {
   const total = Math.round(seconds);
   const h = Math.floor(total / 3600);
@@ -99,7 +114,7 @@ export default function FileUpload({
   value,
   onChange,
   onDurationChange,
-  maxSizeMB = 10,
+  maxSizeMB,
   preview = false,
   allowUrl = false,
 }: {
@@ -109,6 +124,7 @@ export default function FileUpload({
   value: string;
   onChange: (url: string) => void;
   onDurationChange?: (seconds: number) => void;
+  // Defaults: 10 MB for an image, VIDEO_UPLOAD_MAX_MB for a video.
   maxSizeMB?: number;
   preview?: boolean;
   // Staff-only: also accept a direct link to a file already hosted on a CDN.
@@ -126,6 +142,8 @@ export default function FileUpload({
   const [urlInput, setUrlInput] = useState("");
   const [checkingUrl, setCheckingUrl] = useState(false);
   const kind = accept.startsWith("video") ? "video" : "image";
+  const formats = FORMATS[kind];
+  const limitMB = maxSizeMB ?? (kind === "video" ? VIDEO_UPLOAD_MAX_MB : 10);
 
   const handleUrl = async () => {
     const url = urlInput.trim();
@@ -157,9 +175,14 @@ export default function FileUpload({
   const handleFile = async (file: File) => {
     setError(null);
 
-    if (file.size > maxSizeMB * 1_000_000) {
+    if (file.type && !(formats.types as readonly string[]).includes(file.type)) {
       setStatus("error");
-      setError(`Fichier trop lourd (${maxSizeMB} Mo max).`);
+      setError(`Format non accepté : ${formats.label} uniquement.`);
+      return;
+    }
+    if (file.size > limitMB * 1_000_000) {
+      setStatus("error");
+      setError(`Fichier trop lourd (${formatLimit(limitMB)} max).`);
       return;
     }
 
@@ -171,7 +194,7 @@ export default function FileUpload({
       const signRes = await fetch(`/api/upload${kind === "video" ? "?kind=video" : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: file.type, name: file.name }),
+        body: JSON.stringify({ type: file.type, name: file.name, size: file.size }),
       });
       const signed = await signRes.json();
       if (!signRes.ok) {
@@ -239,7 +262,7 @@ export default function FileUpload({
       <input
         ref={inputRef}
         type="file"
-        accept={accept}
+        accept={formats.accept}
         className={styles.hiddenInput}
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -331,6 +354,9 @@ export default function FileUpload({
           </svg>
           <span>{label}</span>
           <span className={styles.dropzoneHint}>Clique ou glisse un fichier ici</span>
+          <span className={styles.dropzoneFormats}>
+            {formats.label} · {formatLimit(limitMB)} max
+          </span>
         </button>
       )}
 

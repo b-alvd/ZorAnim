@@ -138,7 +138,6 @@ export default function FilmSubmissionForm({
             accept="video/*"
             value={videoUrl}
             onChange={setVideoUrl}
-            maxSizeMB={100}
           />
         </div>
       )}

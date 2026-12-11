@@ -299,7 +299,6 @@ export default function FilmForm({
                 setDurationMinutes(minutesFromSeconds(seconds));
                 setDurationDetected(true);
               }}
-              maxSizeMB={100}
             />
             {allowAnnouncement && (
               <span className={formStyles.formHint}>
@@ -336,7 +335,6 @@ export default function FilmForm({
                   accept="video/*"
                   value={teaserVideoUrl}
                   onChange={setTeaserVideoUrl}
-                  maxSizeMB={100}
                 />
               </OptionalToggle>
             )}

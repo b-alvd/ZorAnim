@@ -144,7 +144,6 @@ function MediaFields({
             value={value.videoUrl}
             onChange={(videoUrl) => onChange({ videoUrl })}
             onDurationChange={(seconds) => onChange({ duration: String(minutesFromSeconds(seconds)) })}
-            maxSizeMB={100}
           />
         </div>
       )}
