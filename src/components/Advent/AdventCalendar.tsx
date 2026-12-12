@@ -139,6 +139,30 @@ export default function AdventCalendar({
 
   return (
     <div className={styles.calendarWrap}>
+      {/* Every door open: said first, above the calendar. */}
+      {complete && !finale && (
+        <div className={`${styles.doneCard} ${styles.doneCardTop}`}>
+          <div>
+            <strong className={styles.doneTitle}>
+              {trailerHref ? "Le trailer est disponible !" : "L'affiche est dévoilée !"}
+            </strong>
+            <p className={styles.doneText}>
+              {trailerHref
+                ? "Toutes les cases sont ouvertes, l'affiche est dévoilée."
+                : "Toutes les cases sont ouvertes. Le trailer arrive ce soir à 21h30 !"}
+            </p>
+          </div>
+          {trailerHref && (
+            <Link href={trailerHref} className={styles.primaryBtn}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden>
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              Voir le trailer
+            </Link>
+          )}
+        </div>
+      )}
+
       <div className={styles.progressRow}>
         <span className={styles.progressText}>
           <strong>{hydrated ? openedCount : "–"}</strong> / {DOORS.length} cases ouvertes
@@ -215,28 +239,6 @@ export default function AdventCalendar({
         />
       )}
 
-      {complete && !finale && (
-        <div className={styles.doneCard}>
-          <div>
-            <strong className={styles.doneTitle}>
-              {trailerHref ? "Le trailer est disponible !" : "L'affiche est dévoilée !"}
-            </strong>
-            <p className={styles.doneText}>
-              {trailerHref
-                ? "Toutes les cases sont ouvertes, l'affiche est dévoilée."
-                : "Toutes les cases sont ouvertes. Le trailer arrive très bientôt sur ZorAnim !"}
-            </p>
-          </div>
-          {trailerHref && (
-            <Link href={trailerHref} className={styles.primaryBtn}>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden>
-                <path d="M8 5v14l11-7z" />
-              </svg>
-              Voir le trailer
-            </Link>
-          )}
-        </div>
-      )}
     </div>
   );
 }

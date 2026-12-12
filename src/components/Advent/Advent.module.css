@@ -683,3 +683,8 @@
     animation: none;
   }
 }
+
+/* Above the calendar: room below it instead of above. */
+.doneCardTop {
+  margin: 0 0 1.25rem;
+}
