@@ -29,10 +29,12 @@ describe("isFinished", () => {
 });
 
 describe("formatRemaining", () => {
-  it("formats minutes and hours", () => {
-    expect(formatRemaining(30)).toBe("Reste 1 min");
+  it("formats the exact time left", () => {
+    expect(formatRemaining(30)).toBe("Reste 30 s");
+    expect(formatRemaining(526)).toBe("Reste 8 min 46 s");
     expect(formatRemaining(12 * 60)).toBe("Reste 12 min");
-    expect(formatRemaining(90 * 60)).toBe("Reste 1 h 30");
-    expect(formatRemaining(120 * 60)).toBe("Reste 2 h");
+    expect(formatRemaining(65)).toBe("Reste 1 min 05 s");
+    expect(formatRemaining(90 * 60)).toBe("Reste 1 h 30 min");
+    expect(formatRemaining(3600 + 5 * 60 + 12)).toBe("Reste 1 h 05 min 12 s");
   });
 });

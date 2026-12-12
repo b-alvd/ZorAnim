@@ -8,6 +8,7 @@ import {
   getCategories,
   getCreatorStats,
   getProjectCredits,
+  getReminderCounts,
   getReviewedSubmissions,
   getFilmEngagement,
   getFilmsByArtist,
@@ -73,7 +74,7 @@ export default async function MonEspacePage({
       // The studio's owner chooses who worked on each project.
       const canChooseTeam = identity.isStudio && ownedIds.has(identity.id);
       const projectKeys = [...new Set(films.map((f) => f.seriesTitle ?? f.id))];
-      const [engagement, banner, portfolioUrl, members, credits, stats, projectCredits] = await Promise.all([
+      const [engagement, banner, portfolioUrl, members, credits, stats, projectCredits, waiting] = await Promise.all([
         getFilmEngagement(films.map((f) => f.id)),
         getBanner(kind, identity.id),
         getPortfolioUrl(kind, identity.id),
@@ -82,6 +83,7 @@ export default async function MonEspacePage({
         canChooseTeam ? getStudioProjectCredits([identity.id]) : Promise.resolve(null),
         getCreatorStats(films.map((f) => f.id)),
         getProjectCredits(projectKeys),
+        getReminderCounts(projectKeys),
       ]);
       // People offered when filling the credits, linked to their artist page.
       const people = identity.isStudio
@@ -95,6 +97,7 @@ export default async function MonEspacePage({
         portfolioUrl,
         stats,
         projectCredits: Object.fromEntries(projectCredits),
+        waiting: Object.fromEntries(waiting),
         people,
         team: members && canChooseTeam
           ? { members, credits: Object.fromEntries(credits?.get(identity.id) ?? new Map<string, string[]>()) }

@@ -2167,6 +2167,90 @@ export async function deleteComment(commentId: string, userId: string, isAdmin: 
   if (!row) return;
   if (row.userId !== userId && !isAdmin) throw new Error("Non autorisé.");
   await db.delete(comments).where(eq(comments.id, commentId));
+  // Its reports go with it (the reads also skip reports of missing comments).
+  await dismissCommentReports(commentId);
+}
+
+/* ---------- Comment reports ("Signaler un commentaire") ---------- */
+
+export type CommentReport = {
+  reason: string;
+  details: string | null;
+  userName: string;
+  createdAt: string;
+};
+
+// The comment as the reporter sees it, or null when it is gone.
+export async function getReportableComment(
+  commentId: string,
+): Promise<{ userId: string; body: string; filmId: string; userName: string } | null> {
+  const [row] = await db
+    .select({ userId: comments.userId, body: comments.body, filmId: comments.filmId, userName: users.name })
+    .from(comments)
+    .innerJoin(users, eq(comments.userId, users.id))
+    .where(eq(comments.id, commentId));
+  return row ?? null;
+}
+
+// "created": a new report; "already": this member had reported it already.
+// openReports: the comment's reports waiting for the team, this one included.
+export async function reportComment(input: {
+  commentId: string;
+  userId: string;
+  reason: string;
+  details: string | null;
+}): Promise<{ status: "created" | "already"; openReports: number }> {
+  const inserted = await db.all<{ comment_id: string }>(sql`
+    INSERT INTO comment_reports (comment_id, user_id, reason, details, created_at)
+    VALUES (${input.commentId}, ${input.userId}, ${input.reason}, ${input.details}, ${new Date().toISOString()})
+    ON CONFLICT (comment_id, user_id) DO NOTHING
+    RETURNING comment_id`);
+  const [count] = await db.all<{ n: number }>(
+    sql`SELECT COUNT(*) AS n FROM comment_reports WHERE comment_id = ${input.commentId}`,
+  );
+  return { status: inserted.length > 0 ? "created" : "already", openReports: Number(count?.n ?? 0) };
+}
+
+// The team kept the comment: its reports are closed.
+export async function dismissCommentReports(commentId: string): Promise<void> {
+  try {
+    await db.run(sql`DELETE FROM comment_reports WHERE comment_id = ${commentId}`);
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+  }
+}
+
+// Open reports per comment, oldest first.
+export async function getOpenCommentReports(): Promise<Map<string, CommentReport[]>> {
+  const map = new Map<string, CommentReport[]>();
+  try {
+    const rows = await db.all<{ comment_id: string; reason: string; details: string | null; name: string; created_at: string }>(sql`
+      SELECT r.comment_id, r.reason, r.details, u.name, r.created_at
+      FROM comment_reports r
+      JOIN comments c ON c.id = r.comment_id
+      JOIN users u ON u.id = r.user_id
+      ORDER BY r.created_at`);
+    for (const r of rows) {
+      const list = map.get(r.comment_id) ?? [];
+      list.push({ reason: r.reason, details: r.details, userName: r.name, createdAt: r.created_at });
+      map.set(r.comment_id, list);
+    }
+  } catch (e) {
+    if (!isMissingTable(e)) throw e;
+  }
+  return map;
+}
+
+// Comments waiting for the team (admin menu badge).
+export async function countReportedComments(): Promise<number> {
+  try {
+    const [row] = await db.all<{ n: number }>(sql`
+      SELECT COUNT(DISTINCT r.comment_id) AS n FROM comment_reports r JOIN comments c ON c.id = r.comment_id`);
+    return Number(row?.n ?? 0);
+  } catch (e) {
+    if (isMissingTable(e)) return 0;
+    throw e;
+  }
 }
 
 export async function toggleCommentReaction(userId: string, commentId: string, type: "up" | "down"): Promise<void> {
@@ -2202,6 +2286,8 @@ export type AdminComment = {
   episodeTitle: string | null;
   upCount: number;
   downCount: number;
+  // Open reports by members, oldest first (empty when none).
+  reports: CommentReport[];
 };
 
 export async function getAllCommentsWithStats(): Promise<AdminComment[]> {
@@ -2229,10 +2315,13 @@ export async function getAllCommentsWithStats(): Promise<AdminComment[]> {
   if (rows.length === 0) return [];
 
   const ids = rows.map((r) => r.id);
-  const reactionRows = await db
-    .select({ commentId: commentReactions.commentId, type: commentReactions.type })
-    .from(commentReactions)
-    .where(inArray(commentReactions.commentId, ids));
+  const [reactionRows, reports] = await Promise.all([
+    db
+      .select({ commentId: commentReactions.commentId, type: commentReactions.type })
+      .from(commentReactions)
+      .where(inArray(commentReactions.commentId, ids)),
+    getOpenCommentReports(),
+  ]);
 
   const counts = new Map<string, { up: number; down: number }>();
   for (const r of reactionRows) {
@@ -2252,6 +2341,7 @@ export async function getAllCommentsWithStats(): Promise<AdminComment[]> {
       episodeTitle: isEpisode ? title : null,
       upCount: c.up,
       downCount: c.down,
+      reports: reports.get(r.id) ?? [],
     };
   });
 }

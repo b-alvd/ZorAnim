@@ -3,6 +3,42 @@
   display: inline-flex;
 }
 
+/* Under the button, out of the row's flow so the buttons stay aligned. */
+.waiting {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  left: 0.2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: max-content;
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+
+.wrapCentered .waiting {
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* A small live dot, like the direct's viewer counter. */
+.waitingDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent, #ff1a25);
+  box-shadow: 0 0 0 0 rgba(255, 26, 37, 0.5);
+  animation: waitingPulse 2.2s ease-out infinite;
+}
+
+@keyframes waitingPulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 26, 37, 0.5); }
+  70%, 100% { box-shadow: 0 0 0 6px rgba(255, 26, 37, 0); }
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -24,6 +60,8 @@
 
 /* Same look as the sheet's other secondary buttons. */
 .sheet {
+  box-sizing: border-box;
+  min-height: 2.75rem;
   padding: 0.7rem 1.25rem;
   border-radius: 4px;
   font-size: 0.95rem;
@@ -111,6 +149,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bellOn,
+  .waitingDot,
   .toast {
     animation: none;
   }

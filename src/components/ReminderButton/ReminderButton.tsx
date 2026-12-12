@@ -34,15 +34,35 @@ export default function ReminderButton({
   loggedIn,
   label = "Me prévenir",
   variant = "sheet",
+  waiting = 0,
+  showWaiting = true,
+  onChange,
 }: {
   projectKey: string;
   initialOn: boolean;
   loggedIn: boolean;
   label?: string;
   variant?: "sheet" | "hero";
+  // Members already waiting for it (the viewer included when initialOn).
+  waiting?: number;
+  // false: the parent shows the count itself (see onChange).
+  showWaiting?: boolean;
+  onChange?: (on: boolean) => void;
 }) {
   // initialOn is read once: the sheet only shows the button once it is loaded.
   const [on, setOn] = useState(initialOn);
+  // The others stay fixed; the viewer's own click adds or removes one.
+  const others = Math.max(0, waiting - (initialOn ? 1 : 0));
+  const count = others + (on ? 1 : 0);
+  // Hidden when the only one waiting is the viewer.
+  const waitingLine =
+    showWaiting && others > 0 ? (
+      <span className={styles.waiting} data-reminder-waiting="">
+        <span className={styles.waitingDot} aria-hidden />
+        {count === 1 ? "Une personne attend déjà" : `${count.toLocaleString("fr-FR")} personnes attendent déjà`}
+      </span>
+    ) : null;
+  const wrapClass = `${styles.wrap} ${variant === "hero" ? styles.wrapCentered : ""}`;
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -56,20 +76,25 @@ export default function ReminderButton({
 
   if (!loggedIn) {
     return (
-      <Link href="/connexion" className={className} title="Connecte-toi pour être prévenu">
-        <Bell ringing={false} />
-        {label}
-      </Link>
+      <span className={wrapClass}>
+        <Link href="/connexion" className={className} title="Connecte-toi pour être prévenu">
+          <Bell ringing={false} />
+          {label}
+        </Link>
+        {waitingLine}
+      </span>
     );
   }
 
   const toggle = () => {
     const next = !on;
     setOn(next);
+    onChange?.(next);
     startTransition(async () => {
       const result = await toggleReminderAction(projectKey, next);
       if ("error" in result) {
         setOn(!next);
+        onChange?.(!next);
         setMessage({ text: result.error, error: true });
         return;
       }
@@ -82,7 +107,7 @@ export default function ReminderButton({
   };
 
   return (
-    <span className={`${styles.wrap} ${variant === "hero" ? styles.wrapCentered : ""}`}>
+    <span className={wrapClass}>
       <button
         type="button"
         className={className}
@@ -94,6 +119,7 @@ export default function ReminderButton({
         <Bell ringing={on} />
         {on ? "On te prévient" : label}
       </button>
+      {waitingLine}
       {message && (
         <span className={`${styles.toast} ${message.error ? styles.toastError : ""}`} role="status">
           {message.text}

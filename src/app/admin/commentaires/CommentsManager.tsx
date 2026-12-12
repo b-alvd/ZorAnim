@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import Dropdown from "@/components/Dropdown/Dropdown";
 import AdminPager from "../AdminPager";
-import { deleteCommentAdminAction } from "./actions";
+import { deleteCommentAdminAction, dismissReportsAdminAction } from "./actions";
+import { REPORT_REASONS, isReportReason } from "@/lib/comment-reports";
 import { Avatar, ConfirmButton, formatAgo, formatDay, parseDate } from "../inbox-parts";
 import { plural } from "../ContentList";
 import type { AdminComment } from "@/db/queries";
@@ -53,6 +54,48 @@ function DeleteButton({ comment, replyCount }: { comment: AdminComment; replyCou
   );
 }
 
+// Members' reports on a comment, with the team's two answers.
+function ReportsBox({ comment, now, replyCount }: { comment: AdminComment; now: number; replyCount: number }) {
+  if (comment.reports.length === 0) return null;
+  const n = comment.reports.length;
+  return (
+    <div className={styles.reports}>
+      <span className={styles.reportsTitle}>
+        {FlagIcon} Signalé {n > 1 ? `${n} fois` : "1 fois"}
+      </span>
+      <ul className={styles.reportsList}>
+        {comment.reports.map((r, i) => (
+          <li key={i}>
+            <strong>{isReportReason(r.reason) ? REPORT_REASONS[r.reason] : r.reason}</strong>
+            <span className={styles.reportsBy}>
+              {" "}
+              · {r.userName} · <span title={formatDay(r.createdAt)}>{formatAgo(r.createdAt, now)}</span>
+            </span>
+            {r.details && <span className={styles.reportsDetails}>« {r.details} »</span>}
+          </li>
+        ))}
+      </ul>
+      <div className={styles.actions}>
+        <ConfirmButton
+          label="Garder le commentaire"
+          className={styles.btn}
+          title="Clore les signalements sans supprimer"
+          text={<>Garder ce commentaire de <strong>{comment.userName}</strong> et clore {n > 1 ? `ses ${n} signalements` : "son signalement"} ?</>}
+          confirmLabel="Garder"
+          action={() => dismissReportsAdminAction(comment.id)}
+        />
+        <DeleteButton comment={comment} replyCount={replyCount} />
+      </div>
+    </div>
+  );
+}
+
+const FlagIcon = (
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path d="M4 22V4M4 4h13l-2 4 2 4H4" />
+  </svg>
+);
+
 function Reactions({ comment }: { comment: AdminComment }) {
   return (
     <>
@@ -67,11 +110,13 @@ function Reactions({ comment }: { comment: AdminComment }) {
 }
 
 function ThreadCard({ thread, now }: { thread: Thread; now: number }) {
-  const [showReplies, setShowReplies] = useState(false);
   const { root, replies } = thread;
+  // A reported reply is shown straight away.
+  const [showReplies, setShowReplies] = useState(() => replies.some((r) => r.comment.reports.length > 0));
+  const reported = threadReports(thread) > 0;
 
   return (
-    <article className={styles.item}>
+    <article className={`${styles.item} ${reported ? styles.itemReported : ""}`}>
       <div className={styles.head}>
         <Avatar src={root.userAvatarUrl} name={root.userName} />
         <div className={styles.main}>
@@ -96,6 +141,8 @@ function ThreadCard({ thread, now }: { thread: Thread; now: number }) {
 
       <p className={styles.body}>{root.body}</p>
 
+      <ReportsBox comment={root} now={now} replyCount={replies.length} />
+
       <div className={styles.footer}>
         <div className={styles.footerInfo}>
           <Reactions comment={root} />
@@ -109,7 +156,7 @@ function ThreadCard({ thread, now }: { thread: Thread; now: number }) {
           <a className={styles.btn} href={`/watch/${root.filmId}`} target="_blank" rel="noreferrer">
             Voir le contenu
           </a>
-          <DeleteButton comment={root} replyCount={replies.length} />
+          {root.reports.length === 0 && <DeleteButton comment={root} replyCount={replies.length} />}
         </div>
       </div>
 
@@ -125,8 +172,9 @@ function ThreadCard({ thread, now }: { thread: Thread; now: number }) {
                   <Reactions comment={comment} />
                 </span>
                 <p className={styles.body}>{comment.body}</p>
+                <ReportsBox comment={comment} now={now} replyCount={0} />
               </div>
-              <DeleteButton comment={comment} replyCount={0} />
+              {comment.reports.length === 0 && <DeleteButton comment={comment} replyCount={0} />}
             </div>
           ))}
         </div>
@@ -135,7 +183,21 @@ function ThreadCard({ thread, now }: { thread: Thread; now: number }) {
   );
 }
 
-export default function CommentsManager({ comments, now }: { comments: AdminComment[]; now: number }) {
+function threadReports(t: Thread) {
+  return t.root.reports.length + t.replies.reduce((sum, r) => sum + r.comment.reports.length, 0);
+}
+
+export default function CommentsManager({
+  comments,
+  now,
+  initialReported = false,
+}: {
+  comments: AdminComment[];
+  now: number;
+  // Opened from a report email: only the reported threads.
+  initialReported?: boolean;
+}) {
+  const [reportedOnly, setReportedOnly] = useState(initialReported);
   const [query, setQuery] = useState("");
   const [content, setContent] = useState(ALL_CONTENTS);
   const [period, setPeriod] = useState(PERIOD_OPTIONS[0]);
@@ -163,6 +225,7 @@ export default function CommentsManager({ comments, now }: { comments: AdminComm
       replies: comments.filter((c) => c.parentId).length,
       week: comments.filter((c) => now - parseDate(c.createdAt).getTime() < 7 * DAY).length,
       contested: comments.filter((c) => c.downCount > c.upCount && c.downCount > 0).length,
+      reported: comments.filter((c) => c.reports.length > 0).length,
     }),
     [comments, now]
   );
@@ -176,6 +239,7 @@ export default function CommentsManager({ comments, now }: { comments: AdminComm
     };
     const all = (t: Thread) => [t.root, ...t.replies.map((r) => r.comment)];
     const filtered = threads.filter((t) => {
+      if (reportedOnly && threadReports(t) === 0) return false;
       if (content !== ALL_CONTENTS && t.root.filmTitle !== content) return false;
       if (maxAge[period] && !all(t).some((c) => now - parseDate(c.createdAt).getTime() < maxAge[period])) return false;
       if (needle) {
@@ -195,7 +259,7 @@ export default function CommentsManager({ comments, now }: { comments: AdminComm
       "Plus de réponses": (a, b) => b.replies.length - a.replies.length,
     };
     return filtered.sort(comparators[sort] ?? ((a, b) => latest(b).localeCompare(latest(a))));
-  }, [threads, content, period, needle, sort, now]);
+  }, [threads, content, period, needle, sort, now, reportedOnly]);
 
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const current = Math.min(page, pageCount - 1);
@@ -209,7 +273,14 @@ export default function CommentsManager({ comments, now }: { comments: AdminComm
     };
 
   const chips = [
-    { label: "Commentaires", value: summary.total, onClick: () => (setPeriod(PERIOD_OPTIONS[0]), setPage(0)) },
+    {
+      key: "reported",
+      label: reportedOnly ? "Signalés · afficher tout" : "Signalés",
+      value: summary.reported,
+      accent: summary.reported > 0 || reportedOnly,
+      onClick: () => (setReportedOnly((v) => !v), setPage(0)),
+    },
+    { label: "Commentaires", value: summary.total, onClick: () => (setReportedOnly(false), setPeriod(PERIOD_OPTIONS[0]), setPage(0)) },
     { label: "Réponses", value: summary.replies, onClick: () => undefined },
     { label: "Ces 7 derniers jours", value: summary.week, onClick: () => (setPeriod("7 derniers jours"), setPage(0)) },
     {
@@ -228,7 +299,12 @@ export default function CommentsManager({ comments, now }: { comments: AdminComm
     <div className={list.manager}>
       <div className={list.summary}>
         {chips.map((c) => (
-          <button key={"key" in c ? c.key : String(c.label)} type="button" className={list.chip} onClick={c.onClick}>
+          <button
+            key={"key" in c ? c.key : String(c.label)}
+            type="button"
+            className={`${list.chip} ${"accent" in c && c.accent ? list.chipAccent : ""}`}
+            onClick={c.onClick}
+          >
             <span className={list.chipValue}>{c.value}</span>
             <span className={list.chipLabel}>{c.label}</span>
           </button>
@@ -264,7 +340,9 @@ export default function CommentsManager({ comments, now }: { comments: AdminComm
       </div>
 
       {pageItems.length === 0 ? (
-        <p className={styles.empty}>Aucun commentaire ne correspond.</p>
+        <p className={styles.empty}>
+          {reportedOnly ? "Aucun commentaire signalé pour l'instant." : "Aucun commentaire ne correspond."}
+        </p>
       ) : (
         <div className={styles.list}>
           {pageItems.map((t) => (

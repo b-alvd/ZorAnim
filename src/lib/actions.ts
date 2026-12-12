@@ -28,6 +28,9 @@ import {
   getProjectCredits,
   getFilm,
   hasContentReminder,
+  getReminderCounts,
+  getReportableComment,
+  reportComment,
   setContentReminder,
   setEmailOptOut,
 } from "@/db/queries";
@@ -36,6 +39,7 @@ import type { ProjectCredit } from "@/lib/release-request";
 import type { Film } from "@/data/types";
 import { alertStaff, setEmailCategoryOptOut } from "@/lib/email/deliver";
 import { isEmailCategory } from "@/lib/email/categories";
+import { REPORT_DETAILS_MAX, REPORT_REASONS, isReportReason } from "@/lib/comment-reports";
 
 export async function submitBanAppealAction(message: string): Promise<void> {
   const user = await getCurrentUser();
@@ -112,6 +116,8 @@ export type FilmSheetData = Awaited<ReturnType<typeof getFilmSocialDataAction>> 
   // Whether the member asked to be told when the project comes out (see
   // toggleReminderAction), for the sheet it was opened on.
   reminder: boolean;
+  // Members waiting for the project ("Me prévenir"), the viewer included.
+  waiting: number;
 };
 
 // Everything a film's sheet needs, in one call: server actions run one after
@@ -119,7 +125,7 @@ export type FilmSheetData = Awaited<ReturnType<typeof getFilmSocialDataAction>> 
 export async function getFilmSheetAction(filmId: string, seriesTitle: string | null): Promise<FilmSheetData> {
   const user = await getCurrentUser();
   const projectKey = seriesTitle ?? filmId;
-  const [filmComments, userRating, creatorUserIds, isFavorite, episodes, watchedIds, credits, reminder] = await Promise.all([
+  const [filmComments, userRating, creatorUserIds, isFavorite, episodes, watchedIds, credits, reminder, waiting] = await Promise.all([
     getFilmComments(filmId, user?.id),
     user ? getUserRating(user.id, filmId) : Promise.resolve(null),
     getFilmCreatorUserIds(filmId),
@@ -128,6 +134,7 @@ export async function getFilmSheetAction(filmId: string, seriesTitle: string | n
     user && seriesTitle ? getWatchedFilmIds(user.id) : Promise.resolve(new Set<string>()),
     getProjectCredits([projectKey]),
     user ? hasContentReminder(user.id, projectKey) : Promise.resolve(false),
+    getReminderCounts([projectKey]),
   ]);
 
   return {
@@ -141,6 +148,7 @@ export async function getFilmSheetAction(filmId: string, seriesTitle: string | n
     watchedEpisodeIds: (episodes ?? []).filter((ep) => watchedIds.has(ep.id)).map((ep) => ep.id),
     credits: credits.get(projectKey) ?? [],
     reminder,
+    waiting: waiting.get(projectKey) ?? 0,
   };
 }
 
@@ -163,6 +171,53 @@ export async function deleteCommentAction(commentId: string, filmId: string): Pr
 
   await deleteComment(commentId, user.id, user.role === "admin");
   return getFilmComments(filmId, user.id);
+}
+
+// "Signaler un commentaire". The team gets an email for the first report of
+// a comment, and again when reports pile up (3, then every 5).
+export async function reportCommentAction(
+  commentId: string,
+  reason: string,
+  details: string,
+): Promise<{ ok: true; already: boolean } | { error: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Connecte-toi pour signaler un commentaire." };
+  if (user.banned) return { error: "Ton compte est suspendu." };
+  if (!isReportReason(reason)) return { error: "Choisis un motif." };
+  if (isRateLimited(`report:${user.id}`, 10, 60 * 60 * 1000)) {
+    return { error: "Tu as envoyé beaucoup de signalements. Réessaie plus tard." };
+  }
+  const comment = await getReportableComment(commentId);
+  if (!comment) return { error: "Ce commentaire n'existe plus." };
+  if (comment.userId === user.id) return { error: "Tu ne peux pas signaler ton propre commentaire." };
+
+  const note = details.trim().slice(0, REPORT_DETAILS_MAX) || null;
+  try {
+    const { status, openReports } = await reportComment({ commentId, userId: user.id, reason, details: note });
+    if (status === "already") return { ok: true, already: true };
+    if (openReports === 1 || openReports === 3 || openReports % 5 === 0) {
+      const film = await getFilm(comment.filmId);
+      const where = film ? (film.seriesTitle ?? film.title) : "un contenu";
+      alertStaff(
+        {
+          subject: openReports === 1 ? `Commentaire signalé sur « ${where} »` : `Commentaire signalé ${openReports} fois`,
+          title: openReports === 1 ? "Un commentaire a été signalé" : `Signalé ${openReports} fois`,
+          lead: [
+            `${user.name} a signalé un commentaire de ${comment.userName} sur « ${where} ».`,
+            `Motif : ${REPORT_REASONS[reason]}${note ? ` (« ${note} »)` : ""}.`,
+          ],
+          quote: { label: "Le commentaire", text: comment.body },
+          link: "/admin/commentaires?signales=1",
+          cta: "Voir les signalements",
+        },
+        user.id,
+      );
+    }
+    return { ok: true, already: false };
+  } catch (e) {
+    console.error("[report]", e);
+    return { error: "Le signalement n'a pas pu être envoyé. Réessaie plus tard." };
+  }
 }
 
 export async function toggleCommentReactionAction(

@@ -49,7 +49,7 @@ export default function PremiereLock({
   unlockAt: string | null;
   hasAired: boolean;
   // "Me prévenir" for this project (see ReminderButton).
-  reminder?: { projectKey: string; on: boolean; loggedIn: boolean };
+  reminder?: { projectKey: string; on: boolean; loggedIn: boolean; waiting: number };
 }) {
   // No premiereAt at all means this is just a plain scheduled release date
   // (e.g. a series episode programmed in advance) -- not a live event, so
@@ -199,6 +199,7 @@ export default function PremiereLock({
             <ReminderButton
               projectKey={reminder.projectKey}
               initialOn={reminder.on}
+              waiting={reminder.waiting}
               loggedIn={reminder.loggedIn}
               variant="hero"
               label={isPremiereEvent && !hasAired ? "Me prévenir au début du direct" : "Me prévenir à la sortie"}

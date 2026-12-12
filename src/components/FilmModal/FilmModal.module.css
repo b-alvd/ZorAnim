@@ -160,6 +160,34 @@
   flex-wrap: wrap;
 }
 
+/* "N personnes attendent déjà", under the buttons. */
+.waitingNote {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.9rem 0 0;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.waitingDot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent, #ff1a25);
+  animation: waitingPulse 2.2s ease-out infinite;
+}
+
+@keyframes waitingPulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 26, 37, 0.5); }
+  70%, 100% { box-shadow: 0 0 0 6px rgba(255, 26, 37, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waitingDot { animation: none; }
+}
+
 .playBtn {
   display: inline-flex;
   align-items: center;
@@ -168,7 +196,10 @@
   border-radius: 4px;
   font-weight: 700;
   font-size: 1rem;
-  border: none;
+  /* Same outer height as the bordered buttons next to it. */
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  min-height: 2.75rem;
   cursor: pointer;
   background: #fff;
   color: #111;
@@ -190,6 +221,8 @@
   font-weight: 600;
   font-size: 0.95rem;
   border: 1px solid rgba(255, 255, 255, 0.3);
+  box-sizing: border-box;
+  min-height: 2.75rem;
   cursor: pointer;
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
@@ -628,6 +661,83 @@
   color: #fff;
 }
 
+.commentMenuItemNeutral {
+  color: #e5e5e5;
+}
+
+.commentMenuItemNeutral:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+/* "Signaler": reasons as chips, an optional note. */
+.reportForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  padding: 0.85rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.reportTitle {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #e5e5e5;
+}
+
+.reportReasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.reportReason {
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: #cfcfcf;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.reportReason:hover {
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #fff;
+}
+
+.reportReasonOn,
+.reportReasonOn:hover {
+  border-color: var(--accent, #e50914);
+  background: rgba(229, 9, 20, 0.14);
+  color: #fff;
+}
+
+.reportError {
+  font-size: 0.8rem;
+  color: #ff6b6b;
+}
+
+.reportDone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 6px;
+  background: rgba(70, 211, 105, 0.08);
+  border: 1px solid rgba(70, 211, 105, 0.25);
+  font-size: 0.84rem;
+  color: #d6f5de;
+}
+
 .commentMenuItem:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -748,6 +858,8 @@
   padding: 0.7rem 1.25rem;
   border-radius: 4px;
   border: 1px dashed rgba(255, 255, 255, 0.25);
+  box-sizing: border-box;
+  min-height: 2.75rem;
   color: #d2d2d2;
   font-weight: 600;
   font-size: 0.95rem;

@@ -11,7 +11,7 @@ import {
   markWatched,
 } from "@/db/queries";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { hasContentReminder } from "@/db/queries";
+import { getReminderCounts, hasContentReminder } from "@/db/queries";
 import { getPremiereStatus, getPremiereUnlockAt } from "@/lib/premiere";
 import { collapseSeries, isReleased, splitComingSoon } from "@/lib/series";
 import type { Film } from "@/data/types";
@@ -99,6 +99,7 @@ export default async function WatchPage({
     const reminder = {
       projectKey,
       on: user ? await hasContentReminder(user.id, projectKey) : false,
+      waiting: (await getReminderCounts([projectKey])).get(projectKey) ?? 0,
       loggedIn: !!user,
     };
     return (

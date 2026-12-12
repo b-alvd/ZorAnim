@@ -484,6 +484,17 @@
   white-space: nowrap;
 }
 
+.waitingLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  margin-top: 0.3rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--accent-bright);
+}
+
 .status {
   flex-shrink: 0;
   font-size: 0.66rem;

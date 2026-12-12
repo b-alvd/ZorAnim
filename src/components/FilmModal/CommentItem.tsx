@@ -1,8 +1,86 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { Comment } from "@/db/queries";
+import { reportCommentAction } from "@/lib/actions";
+import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from "@/lib/comment-reports";
 import styles from "./FilmModal.module.css";
+
+// "Signaler": the reason, an optional note, then a thank-you.
+function ReportForm({ commentId, onClose }: { commentId: string; onClose: () => void }) {
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [details, setDetails] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<null | "sent" | "already">(null);
+  const [pending, startTransition] = useTransition();
+
+  if (done) {
+    return (
+      <div className={styles.reportDone} role="status">
+        <span>
+          {done === "already"
+            ? "Tu as déjà signalé ce commentaire. L'équipe va le regarder."
+            : "Merci ! L'équipe va regarder ce commentaire."}
+        </span>
+        <button type="button" className={styles.replyCancel} onClick={onClose}>
+          Fermer
+        </button>
+      </div>
+    );
+  }
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reason) return;
+    setError(null);
+    startTransition(async () => {
+      const result = await reportCommentAction(commentId, reason, details);
+      if ("error" in result) setError(result.error);
+      else setDone(result.already ? "already" : "sent");
+    });
+  };
+
+  return (
+    <form className={styles.reportForm} onSubmit={submit}>
+      <span className={styles.reportTitle}>Pourquoi signales-tu ce commentaire ?</span>
+      <div className={styles.reportReasons} role="radiogroup" aria-label="Motif">
+        {(Object.entries(REPORT_REASONS) as [ReportReason, string][]).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="radio"
+            aria-checked={reason === key}
+            className={`${styles.reportReason} ${reason === key ? styles.reportReasonOn : ""}`}
+            onClick={() => setReason(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <textarea
+        className={styles.replyInput}
+        rows={2}
+        maxLength={REPORT_DETAILS_MAX}
+        placeholder={reason === "other" ? "Explique-nous en quelques mots…" : "Précisions (facultatif)"}
+        value={details}
+        onChange={(e) => setDetails(e.target.value)}
+      />
+      {error && <span className={styles.reportError}>{error}</span>}
+      <div className={styles.replyFormActions}>
+        <button type="button" className={styles.replyCancel} onClick={onClose}>
+          Annuler
+        </button>
+        <button
+          type="submit"
+          className={styles.commentSubmit}
+          disabled={pending || !reason || (reason === "other" && !details.trim())}
+        >
+          {pending ? "Envoi…" : "Signaler"}
+        </button>
+      </div>
+    </form>
+  );
+}
 
 function formatRelativeTime(createdAt: string) {
   const date = new Date(createdAt.replace(" ", "T") + "Z");
@@ -58,8 +136,11 @@ export default function CommentItem({
   const [menuOpen, setMenuOpen] = useState(false);
   const [replying, setReplying] = useState(false);
   const [replyText, setReplyText] = useState("");
+  const [reporting, setReporting] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const canDelete = comment.userId === currentUserId || canModerate;
+  // Any member but its author can report it.
+  const canReport = !!currentUserId && comment.userId !== currentUserId;
   const isCreator = creatorUserIds.includes(comment.userId);
 
   useEffect(() => {
@@ -134,7 +215,7 @@ export default function CommentItem({
               )
             )}
 
-            {canDelete && (
+            {(canDelete || canReport) && (
               <div className={styles.commentMenu} ref={menuRef}>
                 <button
                   type="button"
@@ -151,17 +232,32 @@ export default function CommentItem({
                 </button>
                 {menuOpen && (
                   <div className={styles.commentMenuDropdown}>
-                    <button
-                      type="button"
-                      className={styles.commentMenuItem}
-                      disabled={disabled}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onDelete(comment.id);
-                      }}
-                    >
-                      Supprimer
-                    </button>
+                    {canReport && (
+                      <button
+                        type="button"
+                        className={`${styles.commentMenuItem} ${styles.commentMenuItemNeutral}`}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setReplying(false);
+                          setReporting(true);
+                        }}
+                      >
+                        Signaler
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        className={styles.commentMenuItem}
+                        disabled={disabled}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onDelete(comment.id);
+                        }}
+                      >
+                        Supprimer
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -170,6 +266,8 @@ export default function CommentItem({
         </div>
 
         <p className={styles.commentBody}>{comment.body}</p>
+
+        {reporting && <ReportForm commentId={comment.id} onClose={() => setReporting(false)} />}
 
         {onReply && currentUserId && (
           <button type="button" className={styles.replyToggle} onClick={() => setReplying((r) => !r)}>

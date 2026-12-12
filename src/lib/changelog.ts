@@ -14,6 +14,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Dans ton profil, onglet « Compte », choisis les e-mails que tu veux recevoir, par catégorie, ou coupe-les tous. Chaque e-mail a aussi un lien pour se désabonner en un clic.",
       "Mot de passe oublié : depuis la page de connexion, reçois un lien par e-mail pour en choisir un nouveau.",
       "Sécurité : un e-mail te prévient quand ton mot de passe ou ton adresse e-mail change.",
+      "« Me prévenir » : la fiche et la salle d'attente indiquent combien de personnes attendent déjà le contenu, et l'Espace créateur affiche le nombre de personnes en attente pour chacun de tes contenus.",
+      "Signaler un commentaire : dans le menu « ⋯ » d'un commentaire, choisis un motif (spam, harcèlement, spoiler…). L'équipe est prévenue et décide de le garder ou de le supprimer.",
     ],
   },
   {

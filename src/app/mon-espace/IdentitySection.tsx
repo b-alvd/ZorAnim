@@ -48,6 +48,12 @@ const STATUS_LABEL: Record<ContentStatus, string> = {
 /* ---------- Icons ---------- */
 
 const Icon = {
+  bell: (
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+    </svg>
+  ),
   star: (
     <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
       <path d="M12 2l2.9 6.9 7.1.6-5.4 4.7L18.2 21 12 17.3 5.8 21l1.6-6.8L2 9.5l7.1-.6z" />
@@ -160,6 +166,17 @@ function useCreatorAction() {
 }
 
 /* ---------- Small pieces ---------- */
+
+// Members who asked to be told when the project comes out.
+function WaitingLine({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className={styles.waitingLine} title="Membres qui ont demandé « Me prévenir »">
+      {Icon.bell}
+      {formatCount(count)} {count > 1 ? "personnes" : "personne"} en attente
+    </span>
+  );
+}
 
 function StatusPill({ status }: { status: ContentStatus }) {
   return <span className={`${styles.status} ${styles[`status_${status}`]}`}>{STATUS_LABEL[status]}</span>;
@@ -308,9 +325,11 @@ function FilmRow({
   videoPending,
   team,
   credits,
+  waiting,
 }: {
   team?: TeamSlot;
   credits: CreditsSlot;
+  waiting: number;
   film: Film;
   status: ContentStatus;
   engagement: Engagement;
@@ -333,6 +352,7 @@ function FilmRow({
           Film · {film.category} · {film.year}
           {film.durationMinutes > 0 ? ` · ${film.duration}` : ""}
         </span>
+        <WaitingLine count={waiting} />
         {team && <TeamLine team={team} />}
         <CreditsLine credits={credits} />
         {/* Under the title: the actions column only fits the icons. */}
@@ -378,9 +398,11 @@ function SeriesRow({
   onAddEpisode,
   team,
   credits,
+  waiting,
 }: {
   team?: TeamSlot;
   credits: CreditsSlot;
+  waiting: number;
   title: string;
   episodes: Film[];
   status: Record<string, ContentStatus>;
@@ -415,6 +437,7 @@ function SeriesRow({
           <span className={styles.rowMeta}>
             {realEpisodes.length} épisode{realEpisodes.length > 1 ? "s" : ""} · {cover.category}
           </span>
+          <WaitingLine count={waiting} />
           {team && <TeamLine team={team} />}
           <CreditsLine credits={credits} />
         </div>
@@ -1131,6 +1154,7 @@ export default function IdentitySection({
                 videoPending={pendingAnnouncementIds.includes(row.film.id)}
                 team={teamSlot(row.film.id, `« ${row.film.title} »`)}
                 credits={creditsSlot(row.film.id, `« ${row.film.title} »`)}
+                waiting={data.waiting[row.film.id] ?? 0}
               />
             ) : (
               <SeriesRow
@@ -1147,6 +1171,7 @@ export default function IdentitySection({
                 onAddEpisode={() => proposeEpisode(row.title)}
                 team={teamSlot(row.title, `la série « ${row.title} »`)}
                 credits={creditsSlot(row.title, `la série « ${row.title} »`)}
+                waiting={data.waiting[row.title] ?? 0}
               />
             ),
           )}

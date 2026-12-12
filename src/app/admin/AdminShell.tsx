@@ -9,10 +9,12 @@ import styles from "./admin.module.css";
 export default function AdminShell({
   demandesCount,
   messagesCount,
+  reportedCount,
   children,
 }: {
   demandesCount: number;
   messagesCount: number;
+  reportedCount: number;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -57,7 +59,7 @@ export default function AdminShell({
           </Link>
           <span className={styles.logo}>Admin</span>
         </div>
-        <AdminNav demandesCount={demandesCount} messagesCount={messagesCount} />
+        <AdminNav demandesCount={demandesCount} messagesCount={messagesCount} reportedCount={reportedCount} />
       </aside>
       <div className={styles.content}>{children}</div>
     </div>

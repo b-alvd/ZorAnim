@@ -69,7 +69,16 @@ const icons = {
   ),
 };
 
-export default function AdminNav({ demandesCount, messagesCount }: { demandesCount: number; messagesCount: number }) {
+export default function AdminNav({
+  demandesCount,
+  messagesCount,
+  reportedCount,
+}: {
+  demandesCount: number;
+  messagesCount: number;
+  // Reported comments waiting for the team.
+  reportedCount: number;
+}) {
   const pathname = usePathname();
 
   const groups: NavGroup[] = [
@@ -90,7 +99,7 @@ export default function AdminNav({ demandesCount, messagesCount }: { demandesCou
       items: [
         { href: "/admin/demandes", label: "Demandes", icon: icons.demandes, badge: demandesCount },
         { href: "/admin/messages", label: "Messages", icon: icons.messages, badge: messagesCount },
-        { href: "/admin/commentaires", label: "Commentaires", icon: icons.commentaires },
+        { href: "/admin/commentaires", label: "Commentaires", icon: icons.commentaires, badge: reportedCount },
       ],
     },
     {

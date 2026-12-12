@@ -41,6 +41,11 @@ const groups: FaqGroup[] = [
           "Les mêmes nouvelles que tes notifications : tes rappels « Me prévenir », les réponses de l'équipe, les commentaires, les invitations de studio et les nouveautés des créateurs que tu suis. Dans ton profil, onglet « Compte », tu choisis les catégories que tu veux recevoir, ou tu les coupes toutes. Les e-mails liés à la sécurité de ton compte (mot de passe, adresse) partent toujours.",
       },
       {
+        question: "Comment signaler un commentaire ?",
+        answer:
+          "Clique sur « ⋯ » à droite du commentaire, puis sur « Signaler », et choisis un motif (spam, harcèlement, spoiler…). Ton signalement reste anonyme pour l'auteur du commentaire : seule l'équipe le voit, et décide de garder ou de supprimer le commentaire.",
+      },
+      {
         question: "Sur quels appareils puis-je utiliser ZorAnim ?",
         answer: "Ordinateur, tablette et mobile, directement depuis ton navigateur, sans rien installer.",
       },

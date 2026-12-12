@@ -28,6 +28,8 @@ export type IdentityData = {
   // profile's people suggested when filling them.
   projectCredits: Record<string, ProjectCredit[]>;
   people: { name: string; artistId: string | null }[];
+  // Members who asked « Me prévenir », per project key.
+  waiting: Record<string, number>;
   // Studios the user owns: its members, and who is credited on each project
   // (projectKey → account ids; no entry = the whole studio).
   team: { members: StudioCreditMember[]; credits: Record<string, string[]> } | null;

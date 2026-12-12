@@ -71,6 +71,9 @@ export default function FilmModal({
   const [credits, setCredits] = useState<ProjectCredit[]>([]);
   // "Me prévenir" already set for the project (loaded with the root sheet).
   const [reminder, setReminder] = useState(false);
+  const [waiting, setWaiting] = useState(0);
+  // The viewer's reminder as it is now (the button may toggle it).
+  const [reminderNow, setReminderNow] = useState(false);
   const [sheetLoaded, setSheetLoaded] = useState(false);
   const [selectedSeason, setSelectedSeason] = useState<string>(seasonOptionFor(film));
 
@@ -97,6 +100,8 @@ export default function FilmModal({
         if (isRoot) {
           setCredits(data.credits);
           setReminder(data.reminder);
+          setWaiting(data.waiting);
+          setReminderNow(data.reminder);
           setSheetLoaded(true);
         }
         if (data.episodes) {
@@ -287,8 +292,8 @@ export default function FilmModal({
           )}
           {released && activeFilm.seriesTitle && activeFilm.ratingCount > 0 && (
             <p className={styles.seriesRating}>
-              Série : <strong>★ {activeFilm.avgRating!.toFixed(1)}</strong> en moyenne · {activeFilm.ratingCount}{" "}
-              spectateur{activeFilm.ratingCount > 1 ? "s" : ""}
+              Série : <strong>★ {activeFilm.avgRating!.toFixed(1)}</strong> en moyenne · notée par{" "}
+              {activeFilm.ratingCount} personne{activeFilm.ratingCount > 1 ? "s" : ""}
             </p>
           )}
 
@@ -329,6 +334,8 @@ export default function FilmModal({
               <ReminderButton
                 projectKey={film.seriesTitle ?? film.id}
                 initialOn={reminder}
+                showWaiting={false}
+                onChange={setReminderNow}
                 loggedIn={!!currentUserId}
                 label={playReleased ? "Me prévenir du prochain épisode" : "Me prévenir"}
               />
@@ -372,6 +379,19 @@ export default function FilmModal({
               </Link>
             )}
           </div>
+          {/* Its own line under the buttons; hidden when only the viewer waits. */}
+          {sheetLoaded && (!playReleased || nextEpisode) && (() => {
+            const others = waiting - (reminder ? 1 : 0);
+            const count = others + (reminderNow ? 1 : 0);
+            if (others <= 0) return null;
+            return (
+              <p className={styles.waitingNote}>
+                <span className={styles.waitingDot} aria-hidden />
+                {count === 1 ? "Une personne attend déjà" : `${count.toLocaleString("fr-FR")} personnes attendent déjà`}
+                {playReleased ? " le prochain épisode" : ""}
+              </p>
+            );
+          })()}
 
           {activeFilm.trailers.length > 1 && (
             <div className={styles.episodesSection}>

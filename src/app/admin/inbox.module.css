@@ -17,6 +17,54 @@
   background: linear-gradient(160deg, #141414, #0d0d0d);
 }
 
+.itemReported {
+  border-color: rgba(229, 9, 20, 0.4);
+}
+
+/* Members' reports on a comment. */
+.reports {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(229, 9, 20, 0.07);
+  border: 1px solid rgba(229, 9, 20, 0.25);
+}
+
+.reportsTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ff6b72;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.reportsList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #e5e5e5;
+  font-size: 0.82rem;
+}
+
+.reportsBy {
+  color: #8c8c8c;
+}
+
+.reportsDetails {
+  display: block;
+  margin-top: 2px;
+  color: #bdbdbd;
+  font-style: italic;
+}
+
 .itemPending {
   border-color: rgba(245, 197, 24, 0.28);
 }

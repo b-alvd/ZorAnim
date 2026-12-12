@@ -22,10 +22,14 @@ export function storedPosition(position: number, duration: number, ended = false
   return Math.max(1, Math.round(position));
 }
 
+// Exact, not rounded: "Reste 8 min 46 s", "Reste 42 s", "Reste 1 h 05 min 12 s".
 export function formatRemaining(seconds: number): string {
-  const minutes = Math.max(1, Math.round(seconds / 60));
-  if (minutes < 60) return `Reste ${minutes} min`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return `Reste ${h} h${m ? ` ${String(m).padStart(2, "0")}` : ""}`;
+  const total = Math.max(1, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  if (h > 0) return `Reste ${h} h ${pad(m)} min${s ? ` ${pad(s)} s` : ""}`;
+  if (m > 0) return `Reste ${m} min${s ? ` ${pad(s)} s` : ""}`;
+  return `Reste ${s} s`;
 }
