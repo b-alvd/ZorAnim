@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createContactMessage } from "@/db/queries";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { alertStaff } from "@/lib/email/deliver";
+import { sendContactReceivedEmail } from "@/lib/email/account";
 
 // Kept in sync with MAX_LENGTH in ContactForm.tsx ("use server" files may only export functions).
 const MAX_MESSAGE_LENGTH = 3000;
@@ -29,6 +30,8 @@ export async function submitContactAction(input: { subject: string; message: str
     },
     user.id,
   );
+  // A receipt for the sender (the team's alert skips its author).
+  sendContactReceivedEmail(user.email, user.name, input.subject, message);
   revalidatePath("/profil");
   revalidatePath("/admin", "layout");
   return {};

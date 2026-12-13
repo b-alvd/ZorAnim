@@ -127,6 +127,21 @@ export function sendAppealRefusedEmail(to: string, name: string) {
 }
 
 // Every account email, with sample values (scripts/test-email.ts).
+// Receipt for a message sent through the contact form.
+export function sendContactReceivedEmail(to: string, name: string, subject: string, message: string) {
+  send(to, {
+    subject: `On a bien reçu ton message : ${subject}`,
+    kicker: "Contact",
+    title: "Message bien reçu",
+    lead: [
+      `Bonjour ${name}, ton message « ${subject} » est bien arrivé chez l'équipe ZorAnim.`,
+      "On te répond dès que possible : tu recevras une notification sur le site et un e-mail.",
+    ],
+    quote: { label: "Ton message", text: message },
+    cta: { label: "Voir le site", link: "/" },
+  });
+}
+
 export function accountEmailSamples(name: string): { id: string; email: AccountEmail }[] {
   const samples: { id: string; email: AccountEmail }[] = [];
   const capture = (id: string, send: () => void) => {
@@ -143,6 +158,9 @@ export function accountEmailSamples(name: string): { id: string; email: AccountE
   capture("compte-suspendu", () => sendBannedEmail("", name, "Commentaires insultants répétés."));
   capture("compte-reactive", () => sendUnbannedEmail("", name));
   capture("reexamen-refuse", () => sendAppealRefusedEmail("", name));
+  capture("contact-recu", () =>
+    sendContactReceivedEmail("", name, "Signaler un bug", "Bonjour, la vidéo de l'épisode 2 ne se lance pas sur mon téléphone."),
+  );
   return samples;
 }
 
