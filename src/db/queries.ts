@@ -2347,7 +2347,8 @@ export async function getAllCommentsWithStats(): Promise<AdminComment[]> {
 }
 
 // Who made the content: its artist, or for a studio its owner and the members
-// credited on the project (the whole studio while no team was chosen).
+// credited on the project (the whole studio while no team was chosen), plus
+// everyone named in its detailed credits with a linked artist page.
 // Gets the "new comment" notifications and the "Créateur" badge.
 export async function getFilmCreatorUserIds(filmId: string): Promise<string[]> {
   const [film] = await db
@@ -2355,7 +2356,24 @@ export async function getFilmCreatorUserIds(filmId: string): Promise<string[]> {
     .from(films)
     .where(eq(films.id, filmId));
   if (!film) return [];
+  const projectKey = projectKeyOf({ id: filmId, seriesTitle: film.seriesTitle });
+  const [makers, credited] = await Promise.all([projectMakerIds(film, projectKey), creditedUserIds(projectKey)]);
+  return [...new Set([...makers, ...credited])];
+}
 
+// Accounts behind the artist pages named in a project's detailed credits.
+async function creditedUserIds(projectKey: string): Promise<string[]> {
+  const credits = (await getProjectCredits([projectKey])).get(projectKey) ?? [];
+  const artistIds = [...new Set(credits.map((c) => c.artistId).filter((id): id is string => !!id))];
+  if (artistIds.length === 0) return [];
+  const rows = await db.select({ userId: artists.userId }).from(artists).where(inArray(artists.id, artistIds));
+  return rows.map((r) => r.userId).filter((id): id is string => !!id);
+}
+
+async function projectMakerIds(
+  film: { artistId: string | null; studioId: string | null },
+  projectKey: string,
+): Promise<string[]> {
   if (film.artistId) {
     const [artist] = await db.select({ userId: artists.userId }).from(artists).where(eq(artists.id, film.artistId));
     return artist?.userId ? [artist.userId] : [];
@@ -2371,7 +2389,7 @@ export async function getFilmCreatorUserIds(filmId: string): Promise<string[]> {
       .where(and(eq(studioMembers.studioId, film.studioId), eq(studioMembers.status, "active"))),
     getStudioProjectCredits([film.studioId]),
   ]);
-  const team = credits.get(film.studioId)?.get(projectKeyOf({ id: filmId, seriesTitle: film.seriesTitle }));
+  const team = credits.get(film.studioId)?.get(projectKey);
   const ids = new Set<string>();
   if (studio?.ownerId) ids.add(studio.ownerId);
 

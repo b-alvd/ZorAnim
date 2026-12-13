@@ -177,7 +177,9 @@ export function emailNotifications(items: NotificationEmail[]) {
     for (const n of items) {
       const r = recipients.get(n.userId);
       if (!r || !wants(r, categoryOfNotification(n.type))) {
-        emailLog(`[email] « ${n.type} » non envoyé : ${r ? "le membre a coupé ces e-mails" : "membre introuvable ou suspendu"}`);
+        emailLog(
+          `[email] « ${n.type} » non envoyé au compte ${n.userId} : ${r ? "il a coupé ces e-mails" : "compte introuvable ou suspendu"}`,
+        );
         continue;
       }
       const mail = notificationEmail(n, r.id);
