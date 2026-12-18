@@ -149,7 +149,7 @@ export default function AdventCalendar({
             <p className={styles.doneText}>
               {trailerHref
                 ? "Toutes les cases sont ouvertes, l'affiche est dévoilée."
-                : "Toutes les cases sont ouvertes. Le trailer arrive ce soir à 21h30 !"}
+                : "Toutes les cases sont ouvertes. Le trailer arrive ce soir à 21h00 !"}
             </p>
           </div>
           {trailerHref && (
